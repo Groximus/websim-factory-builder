@@ -86,6 +86,15 @@ renderer.domElement.addEventListener('click', () => {
     controls.lock();
   }
 });
+
+// Also try to lock on any body click (outside inventory) so mouse look activates reliably
+document.body.addEventListener('click', () => {
+  if (inventoryPanel.style.display !== 'none') return;
+  if (!isTouch && !controls.isLocked) {
+    controls.lock();
+  }
+});
+
 controls.addEventListener('lock', () => {
   lockPrompt.style.display = 'none';
 });
@@ -110,9 +119,17 @@ const ui = setupInventoryUI({
   controls
 });
 
-// Keyboard
+//// Keyboard
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+
+  // Any movement key press should also try to lock pointer (FPS focus) if possible
+  if (!isTouch && !controls.isLocked && inventoryPanel.style.display === 'none') {
+    if (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD') {
+      controls.lock();
+    }
+  }
+
   switch (e.code) {
     // Invert W/S movement
     case 'KeyW': moveBackward = true; break;

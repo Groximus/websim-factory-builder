@@ -104,6 +104,14 @@ export function setupInventoryUI({
     };
     buildGhostLabel.style.display = 'block';
     buildGhostLabel.textContent = `${typeLabels[type]} – R to rotate, click to place`;
+
+    // When entering build mode, close inventory and turn on mouse look (FPS)
+    if (inventoryPanel) {
+      inventoryPanel.style.display = 'none';
+    }
+    if (controls && !controls.isLocked) {
+      controls.lock();
+    }
   }
 
   function rotateGhost() {

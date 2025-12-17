@@ -542,15 +542,37 @@ export function createWorld(scene) {
 
   function removeBelt(belt) {
     const { x, y, z } = belt;
+
+    // Clear this belt from the grid
     if (grid[x][y][z] === belt) {
       grid[x][y][z] = null;
     }
+
+    // Remove visuals for the belt itself
     if (belt.arrowMesh) {
       belt.mesh.remove(belt.arrowMesh);
     }
     scene.remove(belt.mesh);
+
     const idx = objects.belts.indexOf(belt);
     if (idx >= 0) objects.belts.splice(idx, 1);
+
+    // If there are no more buildings on this tile and a vein exists here, reveal the vein again
+    let hasBuilding = false;
+    const column = grid[x][y];
+    for (let zi = 0; zi < MAX_Z; zi++) {
+      if (column[zi]) {
+        hasBuilding = true;
+        break;
+      }
+    }
+
+    if (!hasBuilding) {
+      const veinCell = veinGrid[x] && veinGrid[x][y];
+      if (veinCell && veinCell.mesh) {
+        veinCell.mesh.visible = true;
+      }
+    }
   }
 
   spawnInitial();

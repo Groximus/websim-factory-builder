@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const TILE_SIZE = 1;
-const GRID_W = 9;
-const GRID_H = 9;
+const GRID_W = 15;
+const GRID_H = 15;
 const MAX_Z = 3;
 
 /**

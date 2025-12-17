@@ -415,8 +415,8 @@ export function createWorld(scene) {
 
       pos.addScaledVector(ball.velocity, dt);
 
-      // floor collision
-      if (pos.y - ball.size < floorY) {
+      // floor collision – only when not currently supported by a building
+      if (!belt && pos.y - ball.size < floorY) {
         pos.y = floorY + ball.size;
         if (ball.velocity.y < 0) ball.velocity.y *= -0.3;
       }

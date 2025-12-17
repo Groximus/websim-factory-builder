@@ -191,49 +191,86 @@ export function setupInventoryUI({
     const center = new THREE.Vector2(0, 0);
     raycaster.setFromCamera(center, camera);
 
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const hitPoint = new THREE.Vector3();
-    raycaster.ray.intersectPlane(plane, hitPoint);
-
-    let gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
-    let gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
-
-    if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) return;
-
-    // Default: stack on this column
-    let z = 0;
-    let column = world.grid[gx]?.[gy];
-    if (!column) return;
-    for (let i = 0; i < world.MAX_Z; i++) {
-      if (!column[i]) { z = i; break; }
-      z = i + 1;
-    }
-
-    // If pointing at a building that is above base height, place next to it instead of stacking higher
+    // First, try to place relative to a building face (Minecraft-style)
     const hitBuilding = world.raycastBuilding(raycaster);
-    if (hitBuilding && hitBuilding.building && hitBuilding.building.z > 0) {
+
+    let gx, gy, z;
+
+    if (hitBuilding && hitBuilding.building && hitBuilding.hit && hitBuilding.hit.face) {
       const b = hitBuilding.building;
+      const hit = hitBuilding.hit;
+
+      // Get world-space normal of the hit face
+      const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      const ax = Math.abs(worldNormal.x);
+      const ay = Math.abs(worldNormal.y);
+      const az = Math.abs(worldNormal.z);
+
       let nx = b.x;
       let ny = b.y;
-      switch (b.dir & 3) {
-        case 0: ny = b.y + 1; break; // in front (+Z)
-        case 1: nx = b.x + 1; break; // in front (+X)
-        case 2: ny = b.y - 1; break; // in front (-Z)
-        case 3: nx = b.x - 1; break; // in front (-X)
-      }
-      if (nx >= 0 && ny >= 0 && nx < world.GRID_W && ny < world.GRID_H) {
-        gx = nx;
-        gy = ny;
-        column = world.grid[gx][gy];
-        z = 0;
-        for (let i = 0; i < world.MAX_Z; i++) {
-          if (!column[i]) { z = i; break; }
-          z = i + 1;
+      let nz = b.z;
+
+      if (ay >= ax && ay >= az) {
+        // Top or bottom face -> place above or below in the same column
+        if (worldNormal.y > 0) {
+          nz = b.z + 1; // above
+        } else {
+          nz = b.z - 1; // below (if ever allowed)
         }
+      } else if (ax >= ay && ax >= az) {
+        // Side in X direction
+        if (worldNormal.x > 0) nx = b.x + 1;
+        else nx = b.x - 1;
+      } else {
+        // Side in Z direction
+        if (worldNormal.z > 0) ny = b.y + 1;
+        else ny = b.y - 1;
+      }
+
+      gx = nx;
+      gy = ny;
+
+      // For horizontal faces, try to match the hit building's height, but if occupied, stack to the first free slot.
+      if (ay < ax || ay < az) {
+        nz = b.z;
+        const column = world.grid[gx] && world.grid[gx][gy];
+        if (column) {
+          if (!column[nz]) {
+            // use same height if empty
+          } else {
+            // find topmost free slot
+            nz = 0;
+            for (let i = 0; i < world.MAX_Z; i++) {
+              if (!column[i]) { nz = i; break; }
+              nz = i + 1;
+            }
+          }
+        }
+      }
+
+      z = nz;
+    } else {
+      // Fallback: ray to ground plane, stack on that column
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const hitPoint = new THREE.Vector3();
+      raycaster.ray.intersectPlane(plane, hitPoint);
+
+      gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
+      gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
+
+      if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) return;
+
+      let column = world.grid[gx]?.[gy];
+      if (!column) return;
+      z = 0;
+      for (let i = 0; i < world.MAX_Z; i++) {
+        if (!column[i]) { z = i; break; }
+        z = i + 1;
       }
     }
 
-    if (z >= world.MAX_Z) return;
+    if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) return;
+    if (z < 0 || z >= world.MAX_Z) return;
 
     const type = buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
                  : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
@@ -335,38 +372,76 @@ export function setupInventoryUI({
       return;
     }
 
-    // Default placement is stacked on this tile
-    let z = 0;
-    let column = world.grid[gx][gy];
-    for (let i = 0; i < world.MAX_Z; i++) {
-      if (!column[i]) { z = i; break; }
-      z = i + 1;
-    }
-
-    // If hovering a building above base height, shift ghost to be next to that building
+    // Try to position ghost relative to a building face (Minecraft-style) first
     const hitBuilding = world.raycastBuilding(raycaster);
-    if (hitBuilding && hitBuilding.building && hitBuilding.building.z > 0) {
+    let z;
+
+    if (hitBuilding && hitBuilding.building && hitBuilding.hit && hitBuilding.hit.face) {
       const b = hitBuilding.building;
+      const hit = hitBuilding.hit;
+
+      const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      const ax = Math.abs(worldNormal.x);
+      const ay = Math.abs(worldNormal.y);
+      const az = Math.abs(worldNormal.z);
+
       let nx = b.x;
       let ny = b.y;
-      switch (b.dir & 3) {
-        case 0: ny = b.y + 1; break;
-        case 1: nx = b.x + 1; break;
-        case 2: ny = b.y - 1; break;
-        case 3: nx = b.x - 1; break;
+      let nz = b.z;
+
+      if (ay >= ax && ay >= az) {
+        // Top or bottom
+        if (worldNormal.y > 0) {
+          nz = b.z + 1;
+        } else {
+          nz = b.z - 1;
+        }
+      } else if (ax >= ay && ax >= az) {
+        if (worldNormal.x > 0) nx = b.x + 1;
+        else nx = b.x - 1;
+      } else {
+        if (worldNormal.z > 0) ny = b.y + 1;
+        else ny = b.y - 1;
       }
-      if (nx >= 0 && ny >= 0 && nx < world.GRID_W && ny < world.GRID_H) {
-        gx = nx;
-        gy = ny;
-        column = world.grid[gx][gy];
-        z = 0;
-        for (let i = 0; i < world.MAX_Z; i++) {
-          if (!column[i]) { z = i; break; }
-          z = i + 1;
+
+      gx = nx;
+      gy = ny;
+
+      if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) {
+        buildMode.ghostMesh.visible = false;
+        if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
+        return;
+      }
+
+      // For side faces, prefer the same height as the hit building if free; otherwise stack to the top free slot.
+      if (ay < ax || ay < az) {
+        nz = b.z;
+        const columnSide = world.grid[gx] && world.grid[gx][gy];
+        if (columnSide) {
+          if (!columnSide[nz]) {
+            // use same height
+          } else {
+            nz = 0;
+            for (let i = 0; i < world.MAX_Z; i++) {
+              if (!columnSide[i]) { nz = i; break; }
+              nz = i + 1;
+            }
+          }
         }
       }
+
+      z = nz;
+    } else {
+      // Default placement is stacked on this tile based on ground ray
+      let column = world.grid[gx][gy];
+      z = 0;
+      for (let i = 0; i < world.MAX_Z; i++) {
+        if (!column[i]) { z = i; break; }
+        z = i + 1;
+      }
     }
-    if (z >= world.MAX_Z) {
+
+    if (z < 0 || z >= world.MAX_Z) {
       buildMode.ghostMesh.visible = false;
       if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
       return;

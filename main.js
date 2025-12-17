@@ -21,6 +21,10 @@ const buildGhostLabel = document.getElementById('buildGhostLabel');
 const lockPrompt = document.getElementById('lockPrompt');
 const joystickEl = document.getElementById('joystick');
 
+function isInventoryVisible() {
+  return window.getComputedStyle(inventoryPanel).display !== 'none';
+}
+
 // Renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -81,7 +85,7 @@ if (isTouch) {
 
 renderer.domElement.addEventListener('click', () => {
   // Don't lock pointer if inventory is open
-  if (inventoryPanel.style.display !== 'none') return;
+  if (isInventoryVisible()) return;
   if (!isTouch && !controls.isLocked) {
     controls.lock();
   }
@@ -89,7 +93,7 @@ renderer.domElement.addEventListener('click', () => {
 
 // Also try to lock on any body click (outside inventory) so mouse look activates reliably
 document.body.addEventListener('click', () => {
-  if (inventoryPanel.style.display !== 'none') return;
+  if (isInventoryVisible()) return;
   if (!isTouch && !controls.isLocked) {
     controls.lock();
   }
@@ -124,7 +128,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
 
   // Any movement key press should also try to lock pointer (FPS focus) if possible
-  if (!isTouch && !controls.isLocked && inventoryPanel.style.display === 'none') {
+  if (!isTouch && !controls.isLocked && !isInventoryVisible()) {
     if (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD') {
       controls.lock();
     }

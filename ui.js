@@ -47,8 +47,9 @@ export function setupInventoryUI({
 
   const beltGeo = new THREE.BoxGeometry(0.9, 0.08, 0.9);
 
-  // Arrow used to indicate direction in build ghost
-  const arrowGeo = new THREE.BoxGeometry(0.25, 0.03, 0.55);
+  // Pointed arrow used to indicate direction in build ghost
+  const arrowBaseGeo = new THREE.BoxGeometry(0.18, 0.03, 0.4);
+  const arrowTipGeo = new THREE.ConeGeometry(0.12, 0.22, 12);
   const arrowMat = new THREE.MeshStandardMaterial({
     color: 0xffd447,
     metalness: 0.4,
@@ -56,6 +57,23 @@ export function setupInventoryUI({
     opacity: 0.6,
     transparent: true
   });
+
+  function createGhostArrowMesh() {
+    const group = new THREE.Group();
+
+    const base = new THREE.Mesh(arrowBaseGeo, arrowMat);
+    base.position.set(0, 0, -0.1);
+
+    const tip = new THREE.Mesh(arrowTipGeo, arrowMat);
+    tip.rotation.x = Math.PI / 2; // point along +Z
+    tip.position.set(0, 0, 0.16);
+
+    group.add(base);
+    group.add(tip);
+
+    group.position.y = beltGeo.parameters.height * 0.7;
+    return group;
+  }
 
   function refreshInventoryUI() {
     inventoryGrid.innerHTML = '';
@@ -111,9 +129,8 @@ export function setupInventoryUI({
     ghostMesh.visible = false;
     scene.add(ghostMesh);
 
-    const arrowMesh = new THREE.Mesh(arrowGeo, arrowMat);
+    const arrowMesh = createGhostArrowMesh();
     arrowMesh.visible = false;
-    arrowMesh.position.set(0, beltGeo.parameters.height * 0.7, 0);
     scene.add(arrowMesh);
 
     buildMode = {

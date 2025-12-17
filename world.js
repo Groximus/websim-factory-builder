@@ -68,9 +68,27 @@ export function createWorld(scene) {
   const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
   const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
 
-  // Simple arrow to show belt/spawner direction
-  const arrowGeo = new THREE.BoxGeometry(TILE_SIZE * 0.25, 0.03, TILE_SIZE * 0.55);
+  // Pointed arrow to show belt/spawner direction
+  const arrowBaseGeo = new THREE.BoxGeometry(TILE_SIZE * 0.18, 0.03, TILE_SIZE * 0.4);
+  const arrowTipGeo = new THREE.ConeGeometry(TILE_SIZE * 0.12, TILE_SIZE * 0.22, 12);
   const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffd447, metalness: 0.4, roughness: 0.3 });
+
+  function createArrowMesh() {
+    const group = new THREE.Group();
+
+    const base = new THREE.Mesh(arrowBaseGeo, arrowMat);
+    base.position.set(0, 0, -TILE_SIZE * 0.1);
+
+    const tip = new THREE.Mesh(arrowTipGeo, arrowMat);
+    tip.rotation.x = Math.PI / 2; // point along +Z
+    tip.position.set(0, 0, TILE_SIZE * 0.16);
+
+    group.add(base);
+    group.add(tip);
+
+    group.position.y = beltGeo.parameters.height * 0.7;
+    return group;
+  }
 
   function spawnInitial() {
     // One spawner, one smelter, two belts
@@ -120,9 +138,7 @@ export function createWorld(scene) {
 
     let arrowMesh = null;
     if (type === BELT_TYPES.CONVEYOR || type === BELT_TYPES.SPAWNER) {
-      arrowMesh = new THREE.Mesh(arrowGeo, arrowMat);
-      arrowMesh.position.set(0, beltGeo.parameters.height * 0.7, 0);
-      arrowMesh.rotation.y = 0;
+      arrowMesh = createArrowMesh();
       mesh.add(arrowMesh);
     }
 

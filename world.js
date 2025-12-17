@@ -447,6 +447,7 @@ export function createWorld(scene) {
     removeBelt,
     raycastBall,
     raycastBelt,
+    raycastBuilding,
     worldToGrid,
     tileCenter,
     getTopBeltAt

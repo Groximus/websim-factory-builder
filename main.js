@@ -13,7 +13,7 @@ window.addEventListener('unhandledrejection', (event) => {
 const appEl = document.getElementById('app');
 const infoBar = document.getElementById('infoBar');
 const ballTooltip = document.getElementById('ballTooltip');
-const beltTooltip = document.getElementById('beltTooltip');
+const buildingTooltip = document.getElementById('beltTooltip'); // Tooltip for any building (conveyor, smelter, spawner, etc.)
 const inventoryPanel = document.getElementById('inventoryPanel');
 const levelOfferEl = document.getElementById('levelOffer');
 const levelOfferLevel = document.getElementById('levelOfferLevel');
@@ -171,28 +171,28 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyR':
-      if (currentHoveredBelt) {
-        // Rotate existing belt in place
-        const belt = currentHoveredBelt;
-        belt.dir = (belt.dir + 1) & 3;
-        belt.mesh.rotation.y = (belt.dir * Math.PI) / 2;
+      if (currentHoveredBuilding) {
+        // Rotate existing building in place (only meaningful for directional buildings like conveyors/spawners)
+        const building = currentHoveredBuilding;
+        building.dir = (building.dir + 1) & 3;
+        building.mesh.rotation.y = (building.dir * Math.PI) / 2;
       } else {
         ui.rotateGhost();
       }
       break;
     case 'KeyX':
-      if (currentHoveredBelt) {
-        const belt = currentHoveredBelt;
-        // Add back to inventory based on belt type
-        if (belt.type === world.BELT_TYPES.CONVEYOR) {
+      if (currentHoveredBuilding) {
+        const building = currentHoveredBuilding;
+        // Add back to inventory based on building type
+        if (building.type === world.BUILDING_TYPES.CONVEYOR) {
           ui.addToInventory('conveyor', 1);
-        } else if (belt.type === world.BELT_TYPES.SPAWNER) {
+        } else if (building.type === world.BUILDING_TYPES.SPAWNER) {
           ui.addToInventory('spawner', 1);
-        } else if (belt.type === world.BELT_TYPES.SMELTER) {
+        } else if (building.type === world.BUILDING_TYPES.SMELTER) {
           ui.addToInventory('smelter', 1);
         }
-        world.removeBelt(belt);
-        currentHoveredBelt = null;
+        world.removeBelt(building);
+        currentHoveredBuilding = null;
       }
       break;
   }
@@ -220,7 +220,7 @@ window.addEventListener('resize', () => {
 // Raycaster for tooltip & building
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2(0, 0);
-let currentHoveredBelt = null;
+let currentHoveredBuilding = null;
 
 // Main loop
 let lastTime = performance.now();
@@ -259,28 +259,28 @@ function animate() {
   // World update
   world.update(dt);
 
-  // Hover tooltip for balls & belts
+  // Hover tooltip for balls & buildings
   raycaster.setFromCamera(mouse, camera);
 
-  // Belt hover
-  const beltHit = world.raycastBelt(raycaster);
-  if (beltHit) {
-    currentHoveredBelt = beltHit.belt;
+  // Building hover (any placeable building: conveyors, smelters, spawners, etc.)
+  const buildingHit = world.raycastBuilding(raycaster);
+  if (buildingHit) {
+    currentHoveredBuilding = buildingHit.building;
 
-    // Project belt position to screen and place tooltip above it
-    const worldPos = beltHit.belt.mesh.position.clone();
+    // Project building position to screen and place tooltip above it
+    const worldPos = buildingHit.building.mesh.position.clone();
     worldPos.y += 0.4;
     const projected = worldPos.project(camera);
     const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
     const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
 
-    beltTooltip.style.display = 'block';
-    beltTooltip.style.left = `${sx}px`;
-    beltTooltip.style.top = `${sy}px`;
-    beltTooltip.textContent = 'X: Pick up   R: Rotate';
+    buildingTooltip.style.display = 'block';
+    buildingTooltip.style.left = `${sx}px`;
+    buildingTooltip.style.top = `${sy}px`;
+    buildingTooltip.textContent = 'X: Pick up   R: Rotate';
   } else {
-    currentHoveredBelt = null;
-    beltTooltip.style.display = 'none';
+    currentHoveredBuilding = null;
+    buildingTooltip.style.display = 'none';
   }
 
   // Ball hover

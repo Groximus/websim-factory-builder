@@ -5,11 +5,18 @@ const GRID_W = 9;
 const GRID_H = 9;
 const MAX_Z = 3;
 
+/**
+ * "Buildings" are all elements the player can place from their inventory:
+ * conveyors, spawners, smelters and any future placeable pieces.
+ */
 const BELT_TYPES = {
   CONVEYOR: 'conveyor',
   SPAWNER: 'spawner',
   SMELTER: 'smelter'
 };
+
+// Alias used everywhere to refer to placeable buildings
+const BUILDING_TYPES = BELT_TYPES;
 
 function makeGrid() {
   const grid = [];
@@ -371,15 +378,17 @@ export function createWorld(scene) {
     return true;
   }
 
-  function raycastBelt(raycaster) {
+  // Generic raycast helper for buildings (currently: all belts, smelters, spawners)
+  function raycastBuilding(raycaster) {
     const meshes = objects.belts.map(b => b.mesh);
     if (meshes.length === 0) return null;
     const hits = raycaster.intersectObjects(meshes, false);
     if (hits.length === 0) return null;
     const mesh = hits[0].object;
-    const belt = objects.belts.find(b => b.mesh === mesh || mesh.isDescendantOf && mesh.isDescendantOf(b.mesh));
-    if (!belt) {
-      // fallback: search by parent chain
+
+    // Find the owning building by mesh or parent chain
+    let building = objects.belts.find(b => b.mesh === mesh);
+    if (!building) {
       const target = hits[0].object;
       const found = objects.belts.find(b => {
         let m = target;
@@ -389,9 +398,18 @@ export function createWorld(scene) {
         }
         return false;
       });
-      return found ? { belt: found, hit: hits[0] } : null;
+      building = found || null;
     }
-    return { belt, hit: hits[0] };
+
+    if (!building) return null;
+    return { building, hit: hits[0] };
+  }
+
+  // Backwards-compat raycast that still returns a "belt" wrapper
+  function raycastBelt(raycaster) {
+    const result = raycastBuilding(raycaster);
+    if (!result) return null;
+    return { belt: result.building, hit: result.hit };
   }
 
   function removeBelt(belt) {
@@ -418,6 +436,7 @@ export function createWorld(scene) {
     GRID_H,
     MAX_Z,
     BELT_TYPES,
+    BUILDING_TYPES,
     update(dt) {
       updateBelts(dt);
       updateBalls(dt);

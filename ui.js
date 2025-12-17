@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/**
+ * Inventory item types – each item represents a building the player can place.
+ */
 const ITEM_TYPES = {
   CONVEYOR: 'conveyor',
   SPAWNER: 'spawner',
@@ -32,13 +35,15 @@ export function setupInventoryUI({
 }) {
   const inventoryGrid = document.getElementById('inventoryGrid');
 
+  // Inventory contains building charges (how many times you can place each building type).
   const inventory = [
     { type: ITEM_TYPES.CONVEYOR, count: 6 },
     { type: ITEM_TYPES.SPAWNER, count: 1 },
     { type: ITEM_TYPES.SMELTER, count: 2 }
   ];
 
-  let buildMode = null; // { type, dir, ghostMesh }
+  // Current "building placement" mode (for placing any building type from inventory).
+  let buildMode = null; // { type, dir, ghostMesh, arrowMesh }
   const ghostMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     opacity: 0.4,
@@ -118,6 +123,7 @@ export function setupInventoryUI({
     }
   }
 
+  // Enter building placement mode for a given inventory type.
   function enterBuildMode(type) {
     if (buildMode && buildMode.ghostMesh) {
       scene.remove(buildMode.ghostMesh);

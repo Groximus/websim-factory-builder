@@ -4,6 +4,12 @@ import nipplejs from 'nipplejs';
 import { createWorld } from './world.js';
 import { setupInventoryUI } from './ui.js';
 
+window.addEventListener('unhandledrejection', (event) => {
+  // Avoid crashes from async errors (e.g. when exiting pointer lock mid-action)
+  console.error('Unhandled promise rejection:', event.reason);
+  event.preventDefault();
+});
+
 const appEl = document.getElementById('app');
 const infoBar = document.getElementById('infoBar');
 const ballTooltip = document.getElementById('ballTooltip');

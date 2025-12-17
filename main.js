@@ -6,7 +6,16 @@ import { setupInventoryUI } from './ui.js';
 
 window.addEventListener('unhandledrejection', (event) => {
   // Avoid crashes from async errors (e.g. when exiting pointer lock mid-action)
-  console.error('Unhandled promise rejection:', event.reason);
+  const reason = event.reason;
+  const msg = typeof reason === 'string' ? reason : reason && reason.message;
+
+  // Ignore benign rejections caused by exiting pointer lock mid-request
+  if (msg === 'The user has exited the lock before this request was completed.') {
+    event.preventDefault();
+    return;
+  }
+
+  console.error('Unhandled promise rejection:', reason);
   event.preventDefault();
 });
 

@@ -94,8 +94,18 @@ renderer.domElement.addEventListener('click', () => {
 });
 
 // Also try to lock on any body click (outside inventory) so mouse look activates reliably
-document.body.addEventListener('click', () => {
-  if (isInventoryVisible()) return;
+document.body.addEventListener('click', (e) => {
+  const invOpen = isInventoryVisible();
+
+  if (invOpen) {
+    // If inventory is open and click is outside it, close the inventory
+    if (!inventoryPanel.contains(e.target)) {
+      ui.toggleInventory();
+    }
+    // Never lock pointer on a click that interacted with the inventory state
+    return;
+  }
+
   if (!isTouch && !controls.isLocked) {
     controls.lock();
   }

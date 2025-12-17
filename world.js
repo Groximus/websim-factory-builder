@@ -36,7 +36,7 @@ function isEdgeCell(x, y) {
 function tileCenter(x, y, z) {
   return new THREE.Vector3(
     (x - GRID_W / 2 + 0.5) * TILE_SIZE,
-    z * 0.35 + 0.05,
+    z * TILE_SIZE + 0.05,
     (y - GRID_H / 2 + 0.5) * TILE_SIZE
   );
 }
@@ -85,13 +85,13 @@ export function createWorld(scene) {
     for (let y = 0; y < GRID_H; y++) {
       let type = veinTypes.NONE;
       const r = Math.random();
-      // Halved probabilities: 1% gold, 2.5% copper, 5% iron
-      if (r < 0.01) {
-        type = veinTypes.GOLD;   // 1% gold
-      } else if (r < 0.01 + 0.025) {
-        type = veinTypes.COPPER; // 2.5% copper
-      } else if (r < 0.01 + 0.025 + 0.05) {
-        type = veinTypes.IRON;   // 5% iron
+      // Further halved probabilities: 0.5% gold, 1.25% copper, 2.5% iron
+      if (r < 0.005) {
+        type = veinTypes.GOLD;   // 0.5% gold
+      } else if (r < 0.005 + 0.0125) {
+        type = veinTypes.COPPER; // 1.25% copper
+      } else if (r < 0.005 + 0.0125 + 0.025) {
+        type = veinTypes.IRON;   // 2.5% iron
       }
 
       let mesh = null;
@@ -333,7 +333,18 @@ export function createWorld(scene) {
 
       const pos = ball.mesh.position;
       const { x, y } = worldToGrid(pos);
-      const belt = getTopBeltAt(x, y);
+      let belt = getTopBeltAt(x, y);
+
+      // Only let a building affect a ball if it is close enough vertically.
+      // This prevents belts/smelters on other height levels from interacting.
+      if (belt) {
+        const center = tileCenter(belt.x, belt.y, belt.z);
+        const verticalDist = Math.abs(pos.y - center.y);
+        const maxVerticalInfluence = TILE_SIZE * 0.35; // about one third of a tile
+        if (verticalDist > maxVerticalInfluence) {
+          belt = null;
+        }
+      }
 
       if (belt) {
         // move along belt direction, keep near belt height

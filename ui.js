@@ -195,19 +195,44 @@ export function setupInventoryUI({
     const hitPoint = new THREE.Vector3();
     raycaster.ray.intersectPlane(plane, hitPoint);
 
-    const gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
-    const gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
+    let gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
+    let gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
 
     if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) return;
 
-    // determine z by stacking
+    // Default: stack on this column
     let z = 0;
-    const column = world.grid[gx]?.[gy];
+    let column = world.grid[gx]?.[gy];
     if (!column) return;
     for (let i = 0; i < world.MAX_Z; i++) {
       if (!column[i]) { z = i; break; }
       z = i + 1;
     }
+
+    // If pointing at a building that is above base height, place next to it instead of stacking higher
+    const hitBuilding = world.raycastBuilding(raycaster);
+    if (hitBuilding && hitBuilding.building && hitBuilding.building.z > 0) {
+      const b = hitBuilding.building;
+      let nx = b.x;
+      let ny = b.y;
+      switch (b.dir & 3) {
+        case 0: ny = b.y + 1; break; // in front (+Z)
+        case 1: nx = b.x + 1; break; // in front (+X)
+        case 2: ny = b.y - 1; break; // in front (-Z)
+        case 3: nx = b.x - 1; break; // in front (-X)
+      }
+      if (nx >= 0 && ny >= 0 && nx < world.GRID_W && ny < world.GRID_H) {
+        gx = nx;
+        gy = ny;
+        column = world.grid[gx][gy];
+        z = 0;
+        for (let i = 0; i < world.MAX_Z; i++) {
+          if (!column[i]) { z = i; break; }
+          z = i + 1;
+        }
+      }
+    }
+
     if (z >= world.MAX_Z) return;
 
     const type = buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
@@ -301,8 +326,8 @@ export function setupInventoryUI({
       return;
     }
 
-    const gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
-    const gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
+    let gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
+    let gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
 
     if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) {
       buildMode.ghostMesh.visible = false;
@@ -310,11 +335,36 @@ export function setupInventoryUI({
       return;
     }
 
+    // Default placement is stacked on this tile
     let z = 0;
-    const column = world.grid[gx][gy];
+    let column = world.grid[gx][gy];
     for (let i = 0; i < world.MAX_Z; i++) {
       if (!column[i]) { z = i; break; }
       z = i + 1;
+    }
+
+    // If hovering a building above base height, shift ghost to be next to that building
+    const hitBuilding = world.raycastBuilding(raycaster);
+    if (hitBuilding && hitBuilding.building && hitBuilding.building.z > 0) {
+      const b = hitBuilding.building;
+      let nx = b.x;
+      let ny = b.y;
+      switch (b.dir & 3) {
+        case 0: ny = b.y + 1; break;
+        case 1: nx = b.x + 1; break;
+        case 2: ny = b.y - 1; break;
+        case 3: nx = b.x - 1; break;
+      }
+      if (nx >= 0 && ny >= 0 && nx < world.GRID_W && ny < world.GRID_H) {
+        gx = nx;
+        gy = ny;
+        column = world.grid[gx][gy];
+        z = 0;
+        for (let i = 0; i < world.MAX_Z; i++) {
+          if (!column[i]) { z = i; break; }
+          z = i + 1;
+        }
+      }
     }
     if (z >= world.MAX_Z) {
       buildMode.ghostMesh.visible = false;

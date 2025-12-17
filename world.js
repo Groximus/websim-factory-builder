@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const TILE_SIZE = 1;
-const GRID_W = 15;
-const GRID_H = 15;
+const GRID_W = 20;
+const GRID_H = 20;
 const MAX_Z = 3;
 
 /**
@@ -18,6 +18,14 @@ const BELT_TYPES = {
 // Alias used everywhere to refer to placeable buildings
 const BUILDING_TYPES = BELT_TYPES;
 
+// Underlying resource veins used by spawners
+const VEIN_TYPES = {
+  NONE: 'none',
+  IRON: 'iron',
+  COPPER: 'copper',
+  GOLD: 'gold'
+};
+
 function makeGrid() {
   const grid = [];
   for (let x = 0; x < GRID_W; x++) {
@@ -27,6 +35,28 @@ function makeGrid() {
     }
   }
   return grid;
+}
+
+// 2D vein map: each tile can optionally be an iron / copper / gold vein.
+function makeVeinGrid() {
+  const veins = [];
+  for (let x = 0; x < GRID_W; x++) {
+    veins[x] = [];
+    for (let y = 0; y < GRID_H; y++) {
+      const r = Math.random();
+      // 10% iron, 5% copper, 2% gold (mutually exclusive)
+      if (r < 0.10) {
+        veins[x][y] = VEIN_TYPES.IRON;
+      } else if (r < 0.15) {
+        veins[x][y] = VEIN_TYPES.COPPER;
+      } else if (r < 0.17) {
+        veins[x][y] = VEIN_TYPES.GOLD;
+      } else {
+        veins[x][y] = VEIN_TYPES.NONE;
+      }
+    }
+  }
+  return veins;
 }
 
 function isEdgeCell(x, y) {
@@ -43,6 +73,7 @@ function tileCenter(x, y, z) {
 
 export function createWorld(scene) {
   const grid = makeGrid();
+  const veinGrid = makeVeinGrid();
   const objects = {
     belts: [],
     balls: []
@@ -181,6 +212,29 @@ export function createWorld(scene) {
 
   function spawnBallFrom(belt) {
     const size = 0.25 + Math.random() * 0.25;
+
+    // Determine material based on underlying vein and spawner position.
+    const vein = veinGrid[belt.x]?.[belt.y] || VEIN_TYPES.NONE;
+    let material = 'Rock';
+    let valueMultiplier = 1;
+
+    if (belt.type === BELT_TYPES.SPAWNER) {
+      const r = Math.random();
+      if (vein === VEIN_TYPES.IRON && r < 0.50) {
+        material = 'Iron';
+        valueMultiplier = 1.2; // +20%
+      } else if (vein === VEIN_TYPES.COPPER && r < 0.30) {
+        material = 'Copper';
+        valueMultiplier = 1.5; // +50%
+      } else if (vein === VEIN_TYPES.GOLD && r < 0.15) {
+        material = 'Gold';
+        valueMultiplier = 2.0; // +100%
+      }
+    }
+
+    const baseValue = 1;
+    const value = baseValue * valueMultiplier;
+
     const geo = new THREE.SphereGeometry(size, 16, 16);
     const color = new THREE.Color().setHSL(Math.random(), 0.5, 0.55);
     const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4 });
@@ -193,9 +247,9 @@ export function createWorld(scene) {
     const ball = {
       mesh,
       size,
-      value: 1,
+      value,
       health: 5 + Math.random() * 5,
-      material: ['Iron', 'Copper', 'Gold'][Math.floor(Math.random() * 3)],
+      material,
       velocity: new THREE.Vector3(),
       alive: true,
       // Time spent not on a conveyor (seconds); used to kill idle balls.

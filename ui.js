@@ -110,7 +110,8 @@ export function setupInventoryUI({
   refreshInventoryUI();
 
   function toggleInventory() {
-    const visible = inventoryPanel.style.display !== 'none';
+    // Use computed style so initial CSS `display: none` is respected
+    const visible = window.getComputedStyle(inventoryPanel).display !== 'none';
     if (visible) {
       // Closing inventory: just hide, user can click canvas to lock again
       inventoryPanel.style.display = 'none';

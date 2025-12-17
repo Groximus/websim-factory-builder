@@ -236,6 +236,31 @@ export function createWorld(scene) {
     return null;
   }
 
+  /**
+   * Find the belt in this tile column that is closest in height to the ball,
+   * within a limited vertical influence range. This allows belts under other
+   * buildings to keep working as long as the ball is at that belt's level.
+   */
+  function getClosestBeltAt(x, y, worldY, maxVerticalInfluence) {
+    if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return null;
+    const column = grid[x][y];
+    let best = null;
+    let bestDist = Infinity;
+
+    for (let z = 0; z < column.length; z++) {
+      const belt = column[z];
+      if (!belt) continue;
+      const center = tileCenter(belt.x, belt.y, belt.z);
+      const verticalDist = Math.abs(worldY - center.y);
+      if (verticalDist < bestDist && verticalDist <= maxVerticalInfluence) {
+        bestDist = verticalDist;
+        best = belt;
+      }
+    }
+
+    return best;
+  }
+
   function spawnBallFrom(belt) {
     const size = 0.25 + Math.random() * 0.25;
     const geo = new THREE.SphereGeometry(size, 16, 16);
@@ -326,6 +351,7 @@ export function createWorld(scene) {
     const floorY = 0.08;
     const offBeltFriction = 2.0; // extra horizontal slow-down when not on any building
     const maxOffConveyorTime = 3.0; // seconds before ball is destroyed when away from conveyors
+    const maxVerticalInfluence = TILE_SIZE * 0.35; // how far vertically a belt can affect a ball
 
     // 1) Integrate motion and interact with belts / floor
     for (const ball of objects.balls) {
@@ -333,18 +359,8 @@ export function createWorld(scene) {
 
       const pos = ball.mesh.position;
       const { x, y } = worldToGrid(pos);
-      let belt = getTopBeltAt(x, y);
-
-      // Only let a building affect a ball if it is close enough vertically.
-      // This prevents belts/smelters on other height levels from interacting.
-      if (belt) {
-        const center = tileCenter(belt.x, belt.y, belt.z);
-        const verticalDist = Math.abs(pos.y - center.y);
-        const maxVerticalInfluence = TILE_SIZE * 0.35; // about one third of a tile
-        if (verticalDist > maxVerticalInfluence) {
-          belt = null;
-        }
-      }
+      // Find the belt that is closest in height to this ball, instead of always the top-most.
+      let belt = getClosestBeltAt(x, y, pos.y, maxVerticalInfluence);
 
       if (belt) {
         // move along belt direction, keep near belt height

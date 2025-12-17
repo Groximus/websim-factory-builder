@@ -189,6 +189,14 @@ window.addEventListener('keydown', (e) => {
         ui.rotateGhost();
       }
       break;
+    case 'KeyT':
+      if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
+        // Change conveyor movement direction (and its arrow) while keeping it snapped in place
+        const conveyor = currentHoveredBuilding;
+        conveyor.dir = (conveyor.dir + 1) & 3;
+        conveyor.mesh.rotation.y = (conveyor.dir * Math.PI) / 2;
+      }
+      break;
     case 'KeyX':
       if (currentHoveredBuilding) {
         const building = currentHoveredBuilding;
@@ -286,7 +294,13 @@ function animate() {
     buildingTooltip.style.display = 'block';
     buildingTooltip.style.left = `${sx}px`;
     buildingTooltip.style.top = `${sy}px`;
-    buildingTooltip.textContent = 'X: Pick up   R: Rotate';
+
+    // Show additional "T: Direction" control when hovering conveyors
+    if (buildingHit.building.type === world.BUILDING_TYPES.CONVEYOR) {
+      buildingTooltip.textContent = 'X: Pick up   R: Rotate   T: Direction';
+    } else {
+      buildingTooltip.textContent = 'X: Pick up   R: Rotate';
+    }
   } else {
     currentHoveredBuilding = null;
     buildingTooltip.style.display = 'none';

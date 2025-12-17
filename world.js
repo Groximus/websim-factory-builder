@@ -197,7 +197,9 @@ export function createWorld(scene) {
       health: 5 + Math.random() * 5,
       material: ['Iron', 'Copper', 'Gold'][Math.floor(Math.random() * 3)],
       velocity: new THREE.Vector3(),
-      alive: true
+      alive: true,
+      // Time spent not on a conveyor (seconds); used to kill idle balls.
+      offConveyorTime: 0
     };
     objects.balls.push(ball);
   }
@@ -217,6 +219,8 @@ export function createWorld(scene) {
   function updateBalls(dt) {
     const gravity = -9.8;
     const floorY = 0.08;
+    const offBeltFriction = 2.0; // extra horizontal slow-down when not on any building
+    const maxOffConveyorTime = 3.0; // seconds before ball is destroyed when away from conveyors
 
     // 1) Integrate motion and interact with belts / floor
     for (const ball of objects.balls) {
@@ -232,6 +236,13 @@ export function createWorld(scene) {
         const targetY = center.y + 0.15;
         pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
         ball.velocity.y = 0;
+
+        // Reset off-conveyor timer if we are on a conveyor; otherwise, keep counting.
+        if (belt.type === BELT_TYPES.CONVEYOR) {
+          ball.offConveyorTime = 0;
+        } else {
+          ball.offConveyorTime += dt;
+        }
 
         // Center ball on the axis perpendicular to movement (X belt -> center Z, Z belt -> center X)
         const centerLerp = 10 * dt;
@@ -270,8 +281,20 @@ export function createWorld(scene) {
           }
         }
       } else {
-        // free physics
+        // Not on any building: apply gravity plus extra horizontal drag
         ball.velocity.y += gravity * dt;
+        ball.velocity.x -= ball.velocity.x * offBeltFriction * dt;
+        ball.velocity.z -= ball.velocity.z * offBeltFriction * dt;
+
+        // Count time spent away from conveyors (no building here at all)
+        ball.offConveyorTime += dt;
+      }
+
+      // Destroy balls that have been away from conveyors for too long
+      if (ball.offConveyorTime >= maxOffConveyorTime) {
+        ball.alive = false;
+        scene.remove(ball.mesh);
+        continue;
       }
 
       pos.addScaledVector(ball.velocity, dt);

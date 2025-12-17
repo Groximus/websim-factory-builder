@@ -78,21 +78,23 @@ export function createWorld(scene) {
     GOLD: 'gold'
   };
 
+  // Stores vein data per tile: { type, mesh }
   const veinGrid = [];
   for (let x = 0; x < GRID_W; x++) {
     veinGrid[x] = [];
     for (let y = 0; y < GRID_H; y++) {
       let type = veinTypes.NONE;
       const r = Math.random();
-      if (r < 0.02) {
-        type = veinTypes.GOLD;   // 2% gold
-      } else if (r < 0.02 + 0.05) {
-        type = veinTypes.COPPER; // 5% copper
-      } else if (r < 0.02 + 0.05 + 0.10) {
-        type = veinTypes.IRON;   // 10% iron
+      // Halved probabilities: 1% gold, 2.5% copper, 5% iron
+      if (r < 0.01) {
+        type = veinTypes.GOLD;   // 1% gold
+      } else if (r < 0.01 + 0.025) {
+        type = veinTypes.COPPER; // 2.5% copper
+      } else if (r < 0.01 + 0.025 + 0.05) {
+        type = veinTypes.IRON;   // 5% iron
       }
-      veinGrid[x][y] = type;
 
+      let mesh = null;
       if (type !== veinTypes.NONE) {
         const center = tileCenter(x, y, 0);
         const color =
@@ -111,7 +113,10 @@ export function createWorld(scene) {
         diamond.position.set(center.x, 0.1, center.z);
         scene.add(diamond);
         objects.veins.push(diamond);
+        mesh = diamond;
       }
+
+      veinGrid[x][y] = { type, mesh };
     }
   }
 
@@ -182,6 +187,12 @@ export function createWorld(scene) {
     const existing = grid[x][y][z];
     if (existing) return null;
 
+    // If a building is placed over a vein, hide the vein mesh but keep the vein active.
+    const veinCell = veinGrid[x][y];
+    if (veinCell && veinCell.mesh) {
+      veinCell.mesh.visible = false;
+    }
+
     const mesh = new THREE.Mesh(beltGeo, beltMaterialForType(type));
     const pos = tileCenter(x, y, z);
     mesh.position.copy(pos);
@@ -235,7 +246,8 @@ export function createWorld(scene) {
 
     const vx = belt.x;
     const vy = belt.y;
-    const tileVein = (veinGrid[vx] && veinGrid[vx][vy]) || null;
+    const veinCell = veinGrid[vx] && veinGrid[vx][vy];
+    const tileVein = veinCell ? veinCell.type : null;
 
     if (tileVein === 'iron') {
       // 50% chance to spawn iron instead of rock

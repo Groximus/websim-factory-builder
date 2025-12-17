@@ -13,6 +13,7 @@ window.addEventListener('unhandledrejection', (event) => {
 const appEl = document.getElementById('app');
 const infoBar = document.getElementById('infoBar');
 const ballTooltip = document.getElementById('ballTooltip');
+const beltTooltip = document.getElementById('beltTooltip');
 const inventoryPanel = document.getElementById('inventoryPanel');
 const levelOfferEl = document.getElementById('levelOffer');
 const levelOfferLevel = document.getElementById('levelOfferLevel');
@@ -170,7 +171,20 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyR':
-      ui.rotateGhost();
+      if (hoveredBelt && hoveredBelt.type === world.BELT_TYPES.CONVEYOR) {
+        world.rotateBelt(hoveredBelt);
+      } else {
+        ui.rotateGhost();
+      }
+      break;
+    case 'KeyX':
+      if (hoveredBelt && hoveredBelt.type === world.BELT_TYPES.CONVEYOR) {
+        world.removeBelt(hoveredBelt);
+        // belts share the same string type ids as inventory item types
+        ui.addToInventory(hoveredBelt.type, 1);
+        hoveredBelt = null;
+        beltTooltip.style.display = 'none';
+      }
       break;
   }
 });
@@ -194,9 +208,10 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Raycaster for tooltip & building
+ // Raycaster for tooltip & building
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2(0, 0);
+let hoveredBelt = null;
 
 // Main loop
 let lastTime = performance.now();
@@ -248,6 +263,17 @@ function animate() {
       `Material: ${ball.material}`;
   } else {
     ballTooltip.style.display = 'none';
+  }
+
+  // Hover tooltip for belts (conveyors)
+  const beltHit = world.raycastBelt(raycaster);
+  if (beltHit && beltHit.belt.type === world.BELT_TYPES.CONVEYOR) {
+    hoveredBelt = beltHit.belt;
+    beltTooltip.style.display = 'block';
+    beltTooltip.textContent = 'X: pick up\nR: rotate';
+  } else {
+    hoveredBelt = null;
+    beltTooltip.style.display = 'none';
   }
 
   // Info bar

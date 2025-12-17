@@ -345,7 +345,8 @@ export function setupInventoryUI({
   return {
     toggleInventory,
     rotateGhost,
-    updateGhost
+    updateGhost,
+    addToInventory
   };
 }
 

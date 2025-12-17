@@ -371,6 +371,27 @@ export function createWorld(scene) {
     return true;
   }
 
+  function raycastBelt(raycaster) {
+    const meshes = objects.belts.map(b => b.mesh);
+    if (meshes.length === 0) return null;
+    const hits = raycaster.intersectObjects(meshes, true);
+    if (hits.length === 0) return null;
+    const hit = hits[0];
+    const mesh = hit.object;
+    const belt = objects.belts.find(b => b.mesh === mesh || mesh.parent === b.mesh);
+    if (!belt) return null;
+    return { belt, hit };
+  }
+
+  function rotateBelt(belt) {
+    if (!belt) return;
+    belt.dir = (belt.dir + 1) & 3;
+    belt.mesh.rotation.y = (belt.dir * Math.PI) / 2;
+    if (belt.arrowMesh) {
+      belt.arrowMesh.rotation.y = 0; // arrow is a child with base orientation; mesh rotation handles world dir
+    }
+  }
+
   function removeBelt(belt) {
     const { x, y, z } = belt;
     if (grid[x][y][z] === belt) {
@@ -404,6 +425,8 @@ export function createWorld(scene) {
     canPlace,
     removeBelt,
     raycastBall,
+    raycastBelt,
+    rotateBelt,
     worldToGrid,
     tileCenter,
     getTopBeltAt

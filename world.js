@@ -211,10 +211,10 @@ export function createWorld(scene) {
     const gravity = -9.8;
     const floorY = 0.08;
 
+    // 1) Integrate motion and interact with belts / floor
     for (const ball of objects.balls) {
       if (!ball.alive) continue;
 
-      // grid interactions
       const pos = ball.mesh.position;
       const { x, y } = worldToGrid(pos);
       const belt = getTopBeltAt(x, y);
@@ -283,7 +283,58 @@ export function createWorld(scene) {
       }
     }
 
-    // cleanup
+    // 2) Ball–ball collisions (simple elastic response)
+    const tmp = new THREE.Vector3();
+    const normal = new THREE.Vector3();
+
+    const n = objects.balls.length;
+    for (let i = 0; i < n; i++) {
+      const a = objects.balls[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < n; j++) {
+        const b = objects.balls[j];
+        if (!b.alive) continue;
+
+        const pa = a.mesh.position;
+        const pb = b.mesh.position;
+
+        tmp.subVectors(pb, pa);
+        const distSq = tmp.lengthSq();
+        const r = a.size + b.size;
+        if (distSq === 0 || distSq > r * r) continue;
+
+        const dist = Math.sqrt(distSq);
+        normal.copy(tmp).divideScalar(dist || 1);
+
+        // Position correction: push balls apart
+        const penetration = r - dist;
+        const totalMass = Math.pow(a.size, 3) + Math.pow(b.size, 3);
+        const massA = Math.pow(a.size, 3);
+        const massB = Math.pow(b.size, 3);
+
+        const moveA = penetration * (massB / totalMass);
+        const moveB = penetration * (massA / totalMass);
+
+        pa.addScaledVector(normal, -moveA);
+        pb.addScaledVector(normal, moveB);
+
+        // Relative velocity along normal
+        const va = a.velocity;
+        const vb = b.velocity;
+        const relVel = tmp.copy(vb).sub(va);
+        const relAlongNormal = relVel.dot(normal);
+        if (relAlongNormal > 0) continue; // moving apart
+
+        const restitution = 0.4;
+        const impulseMag = (-(1 + restitution) * relAlongNormal) / (1 / massA + 1 / massB);
+
+        const impulse = normal.clone().multiplyScalar(impulseMag);
+        va.addScaledVector(impulse, -1 / massA);
+        vb.addScaledVector(impulse, 1 / massB);
+      }
+    }
+
+    // 3) cleanup
     for (let i = objects.balls.length - 1; i >= 0; i--) {
       if (!objects.balls[i].alive) objects.balls.splice(i, 1);
     }

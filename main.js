@@ -95,17 +95,16 @@ renderer.domElement.addEventListener('click', () => {
 
 // Also try to lock on any body click (outside inventory) so mouse look activates reliably
 document.body.addEventListener('click', (e) => {
-  const invOpen = isInventoryVisible();
-
-  if (invOpen) {
-    // If inventory is open and click is outside it, close the inventory
+  if (isInventoryVisible()) {
+    // If inventory is open, clicking outside of it closes it and re-activates mouse look
     if (!inventoryPanel.contains(e.target)) {
-      ui.toggleInventory();
+      inventoryPanel.style.display = 'none';
+      if (!isTouch && !controls.isLocked) {
+        controls.lock();
+      }
     }
-    // Never lock pointer on a click that interacted with the inventory state
     return;
   }
-
   if (!isTouch && !controls.isLocked) {
     controls.lock();
   }
@@ -115,7 +114,10 @@ controls.addEventListener('lock', () => {
   lockPrompt.style.display = 'none';
 });
 controls.addEventListener('unlock', () => {
-  lockPrompt.style.display = 'block';
+  // Only show the mouse-look prompt if the inventory is not open
+  if (!isInventoryVisible()) {
+    lockPrompt.style.display = 'block';
+  }
 });
 
 // World
@@ -160,6 +162,12 @@ window.addEventListener('keydown', (e) => {
     case 'KeyI':
       e.preventDefault();
       ui.toggleInventory();
+      // Keep mouse-look prompt hidden while inventory is open
+      if (isInventoryVisible()) {
+        lockPrompt.style.display = 'none';
+      } else if (!controls.isLocked && !isTouch) {
+        lockPrompt.style.display = 'block';
+      }
       break;
     case 'KeyR':
       ui.rotateGhost();

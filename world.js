@@ -18,14 +18,6 @@ const BELT_TYPES = {
 // Alias used everywhere to refer to placeable buildings
 const BUILDING_TYPES = BELT_TYPES;
 
-// Underlying resource veins used by spawners
-const VEIN_TYPES = {
-  NONE: 'none',
-  IRON: 'iron',
-  COPPER: 'copper',
-  GOLD: 'gold'
-};
-
 function makeGrid() {
   const grid = [];
   for (let x = 0; x < GRID_W; x++) {
@@ -35,28 +27,6 @@ function makeGrid() {
     }
   }
   return grid;
-}
-
-// 2D vein map: each tile can optionally be an iron / copper / gold vein.
-function makeVeinGrid() {
-  const veins = [];
-  for (let x = 0; x < GRID_W; x++) {
-    veins[x] = [];
-    for (let y = 0; y < GRID_H; y++) {
-      const r = Math.random();
-      // 10% iron, 5% copper, 2% gold (mutually exclusive)
-      if (r < 0.10) {
-        veins[x][y] = VEIN_TYPES.IRON;
-      } else if (r < 0.15) {
-        veins[x][y] = VEIN_TYPES.COPPER;
-      } else if (r < 0.17) {
-        veins[x][y] = VEIN_TYPES.GOLD;
-      } else {
-        veins[x][y] = VEIN_TYPES.NONE;
-      }
-    }
-  }
-  return veins;
 }
 
 function isEdgeCell(x, y) {
@@ -73,10 +43,10 @@ function tileCenter(x, y, z) {
 
 export function createWorld(scene) {
   const grid = makeGrid();
-  const veinGrid = makeVeinGrid();
   const objects = {
     belts: [],
-    balls: []
+    balls: [],
+    veins: [] // visual meshes for ore veins
   };
 
   const state = {
@@ -99,6 +69,51 @@ export function createWorld(scene) {
   const gridHelper = new THREE.GridHelper(GRID_W * TILE_SIZE, GRID_W, 0x444444, 0x333333);
   gridHelper.position.y = 0.001;
   scene.add(gridHelper);
+
+  // Ore veins: store type per tile and render as diamond-shaped markers
+  const veinTypes = {
+    NONE: null,
+    IRON: 'iron',
+    COPPER: 'copper',
+    GOLD: 'gold'
+  };
+
+  const veinGrid = [];
+  for (let x = 0; x < GRID_W; x++) {
+    veinGrid[x] = [];
+    for (let y = 0; y < GRID_H; y++) {
+      let type = veinTypes.NONE;
+      const r = Math.random();
+      if (r < 0.02) {
+        type = veinTypes.GOLD;   // 2% gold
+      } else if (r < 0.02 + 0.05) {
+        type = veinTypes.COPPER; // 5% copper
+      } else if (r < 0.02 + 0.05 + 0.10) {
+        type = veinTypes.IRON;   // 10% iron
+      }
+      veinGrid[x][y] = type;
+
+      if (type !== veinTypes.NONE) {
+        const center = tileCenter(x, y, 0);
+        const color =
+          type === veinTypes.IRON ? 0x8888aa :
+          type === veinTypes.COPPER ? 0xff8844 :
+          0xffd64d; // gold
+
+        // Diamond shape: small octahedron-like mesh rising from the ground
+        const diamondGeo = new THREE.OctahedronGeometry(TILE_SIZE * 0.18);
+        const diamondMat = new THREE.MeshStandardMaterial({
+          color,
+          metalness: 0.6,
+          roughness: 0.3
+        });
+        const diamond = new THREE.Mesh(diamondGeo, diamondMat);
+        diamond.position.set(center.x, 0.1, center.z);
+        scene.add(diamond);
+        objects.veins.push(diamond);
+      }
+    }
+  }
 
   // Geometry / materials for belts
   const beltGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
@@ -212,31 +227,54 @@ export function createWorld(scene) {
 
   function spawnBallFrom(belt) {
     const size = 0.25 + Math.random() * 0.25;
+    const geo = new THREE.SphereGeometry(size, 16, 16);
 
-    // Determine material based on underlying vein and spawner position.
-    const vein = veinGrid[belt.x]?.[belt.y] || VEIN_TYPES.NONE;
+    // Determine material based on vein under this spawner (if any)
     let material = 'Rock';
-    let valueMultiplier = 1;
+    let valueMultiplier = 1.0;
 
-    if (belt.type === BELT_TYPES.SPAWNER) {
-      const r = Math.random();
-      if (vein === VEIN_TYPES.IRON && r < 0.50) {
+    const vx = belt.x;
+    const vy = belt.y;
+    const tileVein = (veinGrid[vx] && veinGrid[vx][vy]) || null;
+
+    if (tileVein === 'iron') {
+      // 50% chance to spawn iron instead of rock
+      if (Math.random() < 0.5) {
         material = 'Iron';
         valueMultiplier = 1.2; // +20%
-      } else if (vein === VEIN_TYPES.COPPER && r < 0.30) {
+      }
+    } else if (tileVein === 'copper') {
+      // 30% chance to spawn copper instead of rock
+      if (Math.random() < 0.3) {
         material = 'Copper';
         valueMultiplier = 1.5; // +50%
-      } else if (vein === VEIN_TYPES.GOLD && r < 0.15) {
+      }
+    } else if (tileVein === 'gold') {
+      // 15% chance to spawn gold instead of rock
+      if (Math.random() < 0.15) {
         material = 'Gold';
         valueMultiplier = 2.0; // +100%
       }
     }
 
-    const baseValue = 1;
-    const value = baseValue * valueMultiplier;
+    // Color by material
+    let color;
+    switch (material) {
+      case 'Iron':
+        color = new THREE.Color(0x9fa4b5);
+        break;
+      case 'Copper':
+        color = new THREE.Color(0xff9960);
+        break;
+      case 'Gold':
+        color = new THREE.Color(0xffe066);
+        break;
+      default:
+        // Rock
+        color = new THREE.Color(0x777777);
+        break;
+    }
 
-    const geo = new THREE.SphereGeometry(size, 16, 16);
-    const color = new THREE.Color().setHSL(Math.random(), 0.5, 0.55);
     const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4 });
     const mesh = new THREE.Mesh(geo, mat);
     const center = tileCenter(belt.x, belt.y, belt.z);
@@ -244,10 +282,11 @@ export function createWorld(scene) {
     mesh.position.y += 0.25;
     scene.add(mesh);
 
+    const baseValue = 1;
     const ball = {
       mesh,
       size,
-      value,
+      value: baseValue * valueMultiplier,
       health: 5 + Math.random() * 5,
       material,
       velocity: new THREE.Vector3(),

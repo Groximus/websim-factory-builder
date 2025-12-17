@@ -1,0 +1,205 @@
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import nipplejs from 'nipplejs';
+import { createWorld } from './world.js';
+import { setupInventoryUI } from './ui.js';
+
+const appEl = document.getElementById('app');
+const infoBar = document.getElementById('infoBar');
+const ballTooltip = document.getElementById('ballTooltip');
+const inventoryPanel = document.getElementById('inventoryPanel');
+const levelOfferEl = document.getElementById('levelOffer');
+const levelOfferLevel = document.getElementById('levelOfferLevel');
+const offerGrid = document.getElementById('offerGrid');
+const buildGhostLabel = document.getElementById('buildGhostLabel');
+const lockPrompt = document.getElementById('lockPrompt');
+const joystickEl = document.getElementById('joystick');
+
+// Renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+appEl.appendChild(renderer.domElement);
+
+// Scene & camera
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x151515);
+
+const camera = new THREE.PerspectiveCamera(
+  70,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  200
+);
+camera.position.set(5, 2, 5);
+
+// Lights
+const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 0.6);
+scene.add(hemi);
+const dir = new THREE.DirectionalLight(0xffffff, 0.6);
+dir.position.set(10, 15, 6);
+scene.add(dir);
+
+// Controls
+const controls = new PointerLockControls(camera, renderer.domElement);
+scene.add(controls.getObject());
+
+let moveForward = false;
+let moveBackward = false;
+let moveLeft = false;
+let moveRight = false;
+let velocity = new THREE.Vector3();
+let direction = new THREE.Vector3();
+
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (isTouch) {
+  joystickEl.style.display = 'block';
+  nipplejs.create({
+    zone: joystickEl,
+    mode: 'static',
+    position: { left: '50%', top: '50%' },
+    color: 'white',
+    size: 90
+  }).on('move', (evt, data) => {
+    const rad = data.angle.radian;
+    const dist = Math.min(data.distance / 40, 1);
+    moveForward = dist * Math.cos(rad) > 0.1;
+    moveBackward = dist * Math.cos(rad) < -0.1;
+    moveRight = dist * Math.sin(rad) > 0.1;
+    moveLeft = dist * Math.sin(rad) < -0.1;
+  }).on('end', () => {
+    moveForward = moveBackward = moveLeft = moveRight = false;
+  });
+}
+
+renderer.domElement.addEventListener('click', () => {
+  if (!isTouch && !controls.isLocked) {
+    controls.lock();
+  }
+});
+controls.addEventListener('lock', () => {
+  lockPrompt.style.display = 'none';
+});
+controls.addEventListener('unlock', () => {
+  lockPrompt.style.display = 'block';
+});
+
+// World
+const world = createWorld(scene);
+
+// Inventory / UI
+const ui = setupInventoryUI({
+  world,
+  inventoryPanel,
+  levelOfferEl,
+  levelOfferLevel,
+  offerGrid,
+  buildGhostLabel,
+  camera,
+  scene,
+  renderer,
+  controls
+});
+
+// Keyboard
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  switch (e.code) {
+    case 'KeyW': moveForward = true; break;
+    case 'KeyS': moveBackward = true; break;
+    case 'KeyA': moveLeft = true; break;
+    case 'KeyD': moveRight = true; break;
+    case 'KeyQ':
+    case 'Tab':
+    case 'KeyI':
+      e.preventDefault();
+      ui.toggleInventory();
+      break;
+    case 'KeyR':
+      ui.rotateGhost();
+      break;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  switch (e.code) {
+    case 'KeyW': moveForward = false; break;
+    case 'KeyS': moveBackward = false; break;
+    case 'KeyA': moveLeft = false; break;
+    case 'KeyD': moveRight = false; break;
+  }
+});
+
+// Resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Raycaster for tooltip & building
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2(0, 0);
+
+// Main loop
+let lastTime = performance.now();
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = (now - lastTime) / 1000;
+  lastTime = now;
+
+  // Movement
+  if (controls.isLocked || isTouch) {
+    direction.set(0, 0, 0);
+    if (moveForward) direction.z -= 1;
+    if (moveBackward) direction.z += 1;
+    if (moveLeft) direction.x -= 1;
+    if (moveRight) direction.x += 1;
+    direction.normalize();
+
+    const speed = 6;
+    velocity.x -= velocity.x * 8 * dt;
+    velocity.z -= velocity.z * 8 * dt;
+    velocity.x += direction.x * speed * dt;
+    velocity.z += direction.z * speed * dt;
+
+    const move = new THREE.Vector3(velocity.x, 0, velocity.z);
+    controls.moveRight(move.x * dt);
+    controls.moveForward(move.z * dt);
+
+    const pos = controls.getObject().position;
+    pos.y = 1.6;
+  }
+
+  // World update
+  world.update(dt);
+
+  // Hover tooltip for balls
+  raycaster.setFromCamera(mouse, camera);
+  const ballHit = world.raycastBall(raycaster);
+  if (ballHit) {
+    const { ball } = ballHit;
+    ballTooltip.style.display = 'block';
+    ballTooltip.textContent =
+      `Value: $${ball.value.toFixed(2)}\n` +
+      `Size: ${ball.size.toFixed(2)}\n` +
+      `Health: ${ball.health.toFixed(1)}\n` +
+      `Material: ${ball.material}`;
+  } else {
+    ballTooltip.style.display = 'none';
+  }
+
+  // Info bar
+  infoBar.textContent =
+    `Money: $${world.state.money.toFixed(0)} | ` +
+    `Level: ${world.state.level} (XP ${world.state.xp.toFixed(0)}/${world.state.nextLevelXp.toFixed(0)})`;
+
+  // Build ghost update
+  ui.updateGhost(raycaster);
+
+  renderer.render(scene, camera);
+}
+
+animate();
+

@@ -1,0 +1,315 @@
+import * as THREE from 'three';
+
+const TILE_SIZE = 1;
+const GRID_W = 9;
+const GRID_H = 9;
+const MAX_Z = 3;
+
+const BELT_TYPES = {
+  CONVEYOR: 'conveyor',
+  SPAWNER: 'spawner',
+  SMELTER: 'smelter'
+};
+
+function makeGrid() {
+  const grid = [];
+  for (let x = 0; x < GRID_W; x++) {
+    grid[x] = [];
+    for (let y = 0; y < GRID_H; y++) {
+      grid[x][y] = [];
+    }
+  }
+  return grid;
+}
+
+function isEdgeCell(x, y) {
+  return x === 0 || y === 0 || x === GRID_W - 1 || y === GRID_H - 1;
+}
+
+function tileCenter(x, y, z) {
+  return new THREE.Vector3(
+    (x - GRID_W / 2 + 0.5) * TILE_SIZE,
+    z * 0.35 + 0.05,
+    (y - GRID_H / 2 + 0.5) * TILE_SIZE
+  );
+}
+
+export function createWorld(scene) {
+  const grid = makeGrid();
+  const objects = {
+    belts: [],
+    balls: []
+  };
+
+  const state = {
+    money: 0,
+    xp: 0,
+    level: 1,
+    nextLevelXp: 30,
+    pendingOffer: null
+  };
+
+  // Ground
+  const groundGeo = new THREE.PlaneGeometry(GRID_W * TILE_SIZE, GRID_H * TILE_SIZE);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.9, metalness: 0.0 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Grid lines
+  const gridHelper = new THREE.GridHelper(GRID_W * TILE_SIZE, GRID_W, 0x444444, 0x333333);
+  gridHelper.position.y = 0.001;
+  scene.add(gridHelper);
+
+  // Geometry / materials for belts
+  const beltGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.2, roughness: 0.5 });
+  const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
+  const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
+
+  function spawnInitial() {
+    // One spawner, one smelter, two belts
+    placeBelt({
+      type: BELT_TYPES.SPAWNER,
+      x: 3, y: 4, z: 0,
+      dir: 1
+    });
+    placeBelt({
+      type: BELT_TYPES.CONVEYOR,
+      x: 4, y: 4, z: 0,
+      dir: 1
+    });
+    placeBelt({
+      type: BELT_TYPES.CONVEYOR,
+      x: 5, y: 4, z: 0,
+      dir: 1
+    });
+    placeBelt({
+      type: BELT_TYPES.SMELTER,
+      x: 6, y: 4, z: 0,
+      dir: 1
+    });
+  }
+
+  function beltMaterialForType(type) {
+    if (type === BELT_TYPES.SPAWNER) return spawnerMat;
+    if (type === BELT_TYPES.SMELTER) return smelterMat;
+    return beltMat;
+  }
+
+  function placeBelt(data) {
+    const { x, y, z, type, dir } = data;
+    if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return null;
+    if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return null;
+    if (z > 0 && !grid[x][y][z - 1]) return null; // must stack
+
+    const existing = grid[x][y][z];
+    if (existing) return null;
+
+    const mesh = new THREE.Mesh(beltGeo, beltMaterialForType(type));
+    const pos = tileCenter(x, y, z);
+    mesh.position.copy(pos);
+    mesh.rotation.y = (dir * Math.PI) / 2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    const belt = {
+      type,
+      x, y, z,
+      dir, // 0 +Z, 1 +X, 2 -Z, 3 -X
+      mesh,
+      spawnTimer: Math.random() * 1.5 + 0.5
+    };
+    grid[x][y][z] = belt;
+    objects.belts.push(belt);
+    return belt;
+  }
+
+  function worldToGrid(pos) {
+    const gx = Math.floor(pos.x / TILE_SIZE + GRID_W / 2);
+    const gy = Math.floor(pos.z / TILE_SIZE + GRID_H / 2);
+    return { x: gx, y: gy };
+  }
+
+  function getTopBeltAt(x, y) {
+    if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return null;
+    const column = grid[x][y];
+    for (let z = column.length - 1; z >= 0; z--) {
+      if (column[z]) return column[z];
+    }
+    return null;
+  }
+
+  function spawnBallFrom(belt) {
+    const size = 0.25 + Math.random() * 0.25;
+    const geo = new THREE.SphereGeometry(size, 16, 16);
+    const color = new THREE.Color().setHSL(Math.random(), 0.5, 0.55);
+    const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4 });
+    const mesh = new THREE.Mesh(geo, mat);
+    const center = tileCenter(belt.x, belt.y, belt.z);
+    mesh.position.copy(center);
+    mesh.position.y += 0.25;
+    scene.add(mesh);
+
+    const ball = {
+      mesh,
+      size,
+      value: 1,
+      health: 5 + Math.random() * 5,
+      material: ['Iron', 'Copper', 'Gold'][Math.floor(Math.random() * 3)],
+      velocity: new THREE.Vector3(),
+      alive: true
+    };
+    objects.balls.push(ball);
+  }
+
+  function updateBelts(dt) {
+    for (const belt of objects.belts) {
+      if (belt.type === BELT_TYPES.SPAWNER) {
+        belt.spawnTimer -= dt;
+        if (belt.spawnTimer <= 0) {
+          spawnBallFrom(belt);
+          belt.spawnTimer = 1.0 + Math.random() * 1.5;
+        }
+      }
+    }
+  }
+
+  function updateBalls(dt) {
+    const gravity = -9.8;
+    const floorY = 0.08;
+
+    for (const ball of objects.balls) {
+      if (!ball.alive) continue;
+
+      // grid interactions
+      const pos = ball.mesh.position;
+      const { x, y } = worldToGrid(pos);
+      const belt = getTopBeltAt(x, y);
+
+      if (belt) {
+        // move along belt direction, keep near belt height
+        const targetY = tileCenter(belt.x, belt.y, belt.z).y + 0.15;
+        pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
+        ball.velocity.y = 0;
+
+        const dirVec = new THREE.Vector3();
+        switch (belt.dir) {
+          case 0: dirVec.set(0, 0, 1); break;
+          case 1: dirVec.set(1, 0, 0); break;
+          case 2: dirVec.set(0, 0, -1); break;
+          case 3: dirVec.set(-1, 0, 0); break;
+        }
+        dirVec.normalize();
+        const moveSpeed = 2.2;
+        ball.velocity.x = dirVec.x * moveSpeed;
+        ball.velocity.z = dirVec.z * moveSpeed;
+
+        if (belt.type === BELT_TYPES.SMELTER) {
+          const center = tileCenter(belt.x, belt.y, belt.z);
+          const dx = pos.x - center.x;
+          const dz = pos.z - center.z;
+          const inside = Math.abs(dx) < TILE_SIZE * 0.35 && Math.abs(dz) < TILE_SIZE * 0.35;
+          if (inside) {
+            ball.alive = false;
+            scene.remove(ball.mesh);
+            state.money += ball.value;
+            state.xp += ball.value;
+          }
+        }
+      } else {
+        // free physics
+        ball.velocity.y += gravity * dt;
+      }
+
+      pos.addScaledVector(ball.velocity, dt);
+
+      // floor collision
+      if (pos.y - ball.size < floorY) {
+        pos.y = floorY + ball.size;
+        if (ball.velocity.y < 0) ball.velocity.y *= -0.3;
+      }
+
+      // soft bounds
+      if (Math.abs(pos.x) > GRID_W * TILE_SIZE * 0.6 ||
+          Math.abs(pos.z) > GRID_H * TILE_SIZE * 0.6) {
+        ball.alive = false;
+        scene.remove(ball.mesh);
+      }
+    }
+
+    // cleanup
+    for (let i = objects.balls.length - 1; i >= 0; i--) {
+      if (!objects.balls[i].alive) objects.balls.splice(i, 1);
+    }
+  }
+
+  function checkLevel() {
+    while (state.xp >= state.nextLevelXp) {
+      state.xp -= state.nextLevelXp;
+      state.level++;
+      state.nextLevelXp *= 1.6;
+      state.pendingOffer = {
+        level: state.level,
+        // actual options created in UI
+      };
+    }
+  }
+
+  function raycastBall(raycaster) {
+    const meshes = objects.balls.map(b => b.mesh);
+    if (meshes.length === 0) return null;
+    const hits = raycaster.intersectObjects(meshes, false);
+    if (hits.length === 0) return null;
+    const mesh = hits[0].object;
+    const ball = objects.balls.find(b => b.mesh === mesh);
+    if (!ball) return null;
+    return { ball, hit: hits[0] };
+  }
+
+  function canPlace(type, x, y, z) {
+    if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return false;
+    if (grid[x][y][z]) return false;
+    if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return false;
+    if (z > 0 && !grid[x][y][z - 1]) return false;
+    return true;
+  }
+
+  function removeBelt(belt) {
+    const { x, y, z } = belt;
+    if (grid[x][y][z] === belt) {
+      grid[x][y][z] = null;
+    }
+    scene.remove(belt.mesh);
+    const idx = objects.belts.indexOf(belt);
+    if (idx >= 0) objects.belts.splice(idx, 1);
+  }
+
+  spawnInitial();
+
+  return {
+    state,
+    grid,
+    objects,
+    TILE_SIZE,
+    GRID_W,
+    GRID_H,
+    MAX_Z,
+    BELT_TYPES,
+    update(dt) {
+      updateBelts(dt);
+      updateBalls(dt);
+      checkLevel();
+    },
+    placeBelt,
+    canPlace,
+    removeBelt,
+    raycastBall,
+    worldToGrid,
+    tileCenter,
+    getTopBeltAt
+  };
+}
+

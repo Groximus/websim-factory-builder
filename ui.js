@@ -47,6 +47,16 @@ export function setupInventoryUI({
 
   const beltGeo = new THREE.BoxGeometry(0.9, 0.08, 0.9);
 
+  // Arrow used to indicate direction in build ghost
+  const arrowGeo = new THREE.BoxGeometry(0.25, 0.03, 0.55);
+  const arrowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd447,
+    metalness: 0.4,
+    roughness: 0.3,
+    opacity: 0.6,
+    transparent: true
+  });
+
   function refreshInventoryUI() {
     inventoryGrid.innerHTML = '';
     inventory.forEach((item, idx) => {
@@ -93,14 +103,24 @@ export function setupInventoryUI({
   function enterBuildMode(type) {
     if (buildMode && buildMode.ghostMesh) {
       scene.remove(buildMode.ghostMesh);
+      if (buildMode.arrowMesh) {
+        scene.remove(buildMode.arrowMesh);
+      }
     }
     const ghostMesh = new THREE.Mesh(beltGeo, ghostMat);
     ghostMesh.visible = false;
     scene.add(ghostMesh);
+
+    const arrowMesh = new THREE.Mesh(arrowGeo, arrowMat);
+    arrowMesh.visible = false;
+    arrowMesh.position.set(0, beltGeo.parameters.height * 0.7, 0);
+    scene.add(arrowMesh);
+
     buildMode = {
       type,
       dir: 0,
-      ghostMesh
+      ghostMesh,
+      arrowMesh
     };
     buildGhostLabel.style.display = 'block';
     buildGhostLabel.textContent = `${typeLabels[type]} – R to rotate, click to place`;
@@ -117,14 +137,21 @@ export function setupInventoryUI({
   function rotateGhost() {
     if (!buildMode) return;
     buildMode.dir = (buildMode.dir + 1) & 3;
+    const rotY = (buildMode.dir * Math.PI) / 2;
     if (buildMode.ghostMesh) {
-      buildMode.ghostMesh.rotation.y = (buildMode.dir * Math.PI) / 2;
+      buildMode.ghostMesh.rotation.y = rotY;
+    }
+    if (buildMode.arrowMesh) {
+      buildMode.arrowMesh.rotation.y = rotY;
     }
   }
 
   function exitBuildMode() {
     if (buildMode && buildMode.ghostMesh) {
       scene.remove(buildMode.ghostMesh);
+    }
+    if (buildMode && buildMode.arrowMesh) {
+      scene.remove(buildMode.arrowMesh);
     }
     buildMode = null;
     buildGhostLabel.style.display = 'none';
@@ -135,14 +162,10 @@ export function setupInventoryUI({
     if (e.button !== 0) return;
     if (!buildMode) return;
 
-    const rect = renderer.domElement.getBoundingClientRect();
-    const mouse = new THREE.Vector2(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1
-    );
-
+    // Use center-screen ray so placement cell matches the build ghost/crosshair
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(mouse, camera);
+    const center = new THREE.Vector2(0, 0);
+    raycaster.setFromCamera(center, camera);
 
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hitPoint = new THREE.Vector3();
@@ -150,6 +173,8 @@ export function setupInventoryUI({
 
     const gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
     const gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
+
+    if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) return;
 
     // determine z by stacking
     let z = 0;
@@ -248,6 +273,7 @@ export function setupInventoryUI({
     const hitPoint = new THREE.Vector3();
     if (!raycaster.ray.intersectPlane(plane, hitPoint)) {
       buildMode.ghostMesh.visible = false;
+      if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
       return;
     }
 
@@ -256,6 +282,7 @@ export function setupInventoryUI({
 
     if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) {
       buildMode.ghostMesh.visible = false;
+      if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
       return;
     }
 
@@ -267,6 +294,7 @@ export function setupInventoryUI({
     }
     if (z >= world.MAX_Z) {
       buildMode.ghostMesh.visible = false;
+      if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
       return;
     }
 
@@ -277,9 +305,18 @@ export function setupInventoryUI({
     const can = world.canPlace(beltType, gx, gy, z);
     buildMode.ghostMesh.material.color.set(can ? 0xffffff : 0xff5555);
     buildMode.ghostMesh.visible = true;
-    const center = world.tileCenter(gx, gy, z);
-    buildMode.ghostMesh.position.copy(center);
-    buildMode.ghostMesh.rotation.y = (buildMode.dir * Math.PI) / 2;
+
+    const centerPos = world.tileCenter(gx, gy, z);
+    const rotY = (buildMode.dir * Math.PI) / 2;
+
+    buildMode.ghostMesh.position.copy(centerPos);
+    buildMode.ghostMesh.rotation.y = rotY;
+
+    if (buildMode.arrowMesh) {
+      buildMode.arrowMesh.visible = true;
+      buildMode.arrowMesh.position.set(centerPos.x, centerPos.y + beltGeo.parameters.height * 0.7, centerPos.z);
+      buildMode.arrowMesh.rotation.y = rotY;
+    }
   }
 
   // Check level offers periodically

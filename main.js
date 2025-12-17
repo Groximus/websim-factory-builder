@@ -59,6 +59,8 @@ let moveForward = false;
 let moveBackward = false;
 let moveLeft = false;
 let moveRight = false;
+let moveUp = false;
+let moveDown = false;
 let velocity = new THREE.Vector3();
 let direction = new THREE.Vector3();
 
@@ -140,6 +142,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyS': moveForward = true; break;
     case 'KeyA': moveLeft = true; break;
     case 'KeyD': moveRight = true; break;
+    case 'Space': moveUp = true; break;
+    case 'ShiftLeft':
+    case 'ShiftRight': moveDown = true; break;
     case 'KeyQ':
     case 'Tab':
     case 'KeyI':
@@ -158,6 +163,9 @@ window.addEventListener('keyup', (e) => {
     case 'KeyS': moveForward = false; break;
     case 'KeyA': moveLeft = false; break;
     case 'KeyD': moveRight = false; break;
+    case 'Space': moveUp = false; break;
+    case 'ShiftLeft':
+    case 'ShiftRight': moveDown = false; break;
   }
 });
 
@@ -200,7 +208,10 @@ function animate() {
     controls.moveForward(move.z * dt);
 
     const pos = controls.getObject().position;
-    pos.y = 1.6;
+    const verticalDir = (moveUp ? 1 : 0) + (moveDown ? -1 : 0);
+    const verticalSpeed = 10;
+    pos.y += verticalSpeed * verticalDir * dt;
+    if (pos.y < 1) pos.y = 1;
   }
 
   // World update

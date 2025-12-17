@@ -189,7 +189,7 @@ function animate() {
     if (moveRight) direction.x += 1;
     direction.normalize();
 
-    const speed = 6;
+    const speed = 18;
     velocity.x -= velocity.x * 8 * dt;
     velocity.z -= velocity.z * 8 * dt;
     velocity.x += direction.x * speed * dt;

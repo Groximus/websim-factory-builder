@@ -79,9 +79,14 @@ export function setupInventoryUI({
   function toggleInventory() {
     const visible = inventoryPanel.style.display !== 'none';
     if (visible) {
+      // Closing inventory: just hide, user can click canvas to lock again
       inventoryPanel.style.display = 'none';
     } else {
+      // Opening inventory: show panel and free cursor for interaction
       inventoryPanel.style.display = 'block';
+      if (controls && controls.isLocked) {
+        controls.unlock();
+      }
     }
   }
 

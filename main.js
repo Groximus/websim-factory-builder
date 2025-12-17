@@ -80,6 +80,8 @@ if (isTouch) {
 }
 
 renderer.domElement.addEventListener('click', () => {
+  // Don't lock pointer if inventory is open
+  if (inventoryPanel.style.display !== 'none') return;
   if (!isTouch && !controls.isLocked) {
     controls.lock();
   }
@@ -112,8 +114,9 @@ const ui = setupInventoryUI({
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   switch (e.code) {
-    case 'KeyW': moveForward = true; break;
-    case 'KeyS': moveBackward = true; break;
+    // Invert W/S movement
+    case 'KeyW': moveBackward = true; break;
+    case 'KeyS': moveForward = true; break;
     case 'KeyA': moveLeft = true; break;
     case 'KeyD': moveRight = true; break;
     case 'KeyQ':
@@ -129,8 +132,9 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   switch (e.code) {
-    case 'KeyW': moveForward = false; break;
-    case 'KeyS': moveBackward = false; break;
+    // Invert W/S movement
+    case 'KeyW': moveBackward = false; break;
+    case 'KeyS': moveForward = false; break;
     case 'KeyA': moveLeft = false; break;
     case 'KeyD': moveRight = false; break;
   }

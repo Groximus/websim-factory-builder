@@ -21,7 +21,7 @@ export class UI {
     this.inventory = {
       conveyorBelt: 3,
       smelter: 1,
-      spawner: 0
+      spawner: 1
     };
     
     this.buildMode = false;
@@ -79,9 +79,10 @@ export class UI {
     ];
     
     for (const item of items) {
+      if (item.count === 0) continue;
+      
       const el = document.createElement('div');
       el.className = 'inventory-item';
-      if (item.count === 0) el.style.opacity = '0.5';
       
       el.innerHTML = `
         <div class="item-icon">${item.icon}</div>
@@ -89,9 +90,7 @@ export class UI {
         <div class="item-count">x${item.count}</div>
       `;
       
-      if (item.count > 0) {
-        el.addEventListener('click', () => this.selectItem(item.type, el));
-      }
+      el.addEventListener('click', () => this.selectItem(item.type, el));
       
       this.inventoryGridEl.appendChild(el);
     }

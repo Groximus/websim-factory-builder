@@ -221,9 +221,23 @@ export function createWorld(scene) {
 
       if (belt) {
         // move along belt direction, keep near belt height
-        const targetY = tileCenter(belt.x, belt.y, belt.z).y + 0.15;
+        const center = tileCenter(belt.x, belt.y, belt.z);
+        const targetY = center.y + 0.15;
         pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
         ball.velocity.y = 0;
+
+        // Center ball on the axis perpendicular to movement (X belt -> center Z, Z belt -> center X)
+        const centerLerp = 10 * dt;
+        switch (belt.dir) {
+          case 0: // +Z
+          case 2: // -Z
+            pos.x = THREE.MathUtils.lerp(pos.x, center.x, centerLerp);
+            break;
+          case 1: // +X
+          case 3: // -X
+            pos.z = THREE.MathUtils.lerp(pos.z, center.z, centerLerp);
+            break;
+        }
 
         const dirVec = new THREE.Vector3();
         switch (belt.dir) {
@@ -238,7 +252,6 @@ export function createWorld(scene) {
         ball.velocity.z = dirVec.z * moveSpeed;
 
         if (belt.type === BELT_TYPES.SMELTER) {
-          const center = tileCenter(belt.x, belt.y, belt.z);
           const dx = pos.x - center.x;
           const dz = pos.z - center.z;
           const inside = Math.abs(dx) < TILE_SIZE * 0.35 && Math.abs(dz) < TILE_SIZE * 0.35;

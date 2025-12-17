@@ -1,47 +1,76 @@
 import * as THREE from 'three';
+import { Ball } from './Ball.js';
 
 export class Spawner {
-  constructor(scene, world, x, z, game) {
-    this.scene = scene;
-    this.world = world;
-    this.x = x;
-    this.z = z;
+  constructor(game, gridPos, direction) {
     this.game = game;
+    this.type = 'spawner';
+    this.gridPos = gridPos;
+    this.direction = direction.clone().normalize();
     
-    this.spawnInterval = 2;
-    this.spawnTimer = 0;
-    
-    // Random direction
-    const angle = Math.random() * Math.PI * 2;
-    this.direction = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const worldPos = game.grid.gridToWorld(gridPos);
     
     // Create visual
-    const geometry = new THREE.CylinderGeometry(0.4, 0.4, 0.5, 16);
-    const material = new THREE.MeshStandardMaterial({ color: 0x4169E1 });
-    this.mesh = new THREE.Mesh(geometry, material);
-    this.mesh.position.set(x, 0.25, z);
-    this.mesh.castShadow = true;
-    this.scene.add(this.mesh);
+    const geometry = new THREE.BoxGeometry(1.8, 0.3, 1.8);
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x3498db,
+      metalness: 0.3,
+      roughness: 0.7
+    });
     
-    // Add indicator showing spawn direction
-    const arrowGeometry = new THREE.ConeGeometry(0.15, 0.4, 8);
-    const arrowMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.position.copy(worldPos);
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    
+    game.scene.add(this.mesh);
+    
+    // Direction indicator
+    const arrowGeometry = new THREE.ConeGeometry(0.3, 0.5, 8);
+    const arrowMaterial = new THREE.MeshStandardMaterial({ color: 0xffff00 });
     this.arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
-    this.arrow.rotation.x = Math.PI / 2;
-    this.arrow.position.set(
-      this.direction.x * 0.5,
-      0.3,
-      this.direction.z * 0.5
-    );
+    this.arrow.position.y = 0.3;
+    
+    const angle = Math.atan2(this.direction.x, this.direction.z);
+    this.arrow.rotation.z = -Math.PI / 2;
+    this.arrow.rotation.y = -angle;
+    
     this.mesh.add(this.arrow);
+    
+    this.spawnTimer = 0;
+    this.spawnInterval = 2;
   }
   
   update(delta) {
     this.spawnTimer += delta;
     
     if (this.spawnTimer >= this.spawnInterval) {
+      this.spawnBall();
       this.spawnTimer = 0;
-      this.game.spawnBall(this.x, this.z, this.direction);
     }
+    
+    // Rotate arrow
+    this.arrow.rotation.x += delta * 2;
+  }
+  
+  spawnBall() {
+    const worldPos = this.game.grid.gridToWorld(this.gridPos);
+    worldPos.y += 0.5;
+    
+    const ball = new Ball(this.game, worldPos);
+    
+    const force = this.direction.clone().multiplyScalar(3);
+    ball.applyForce(force);
+    
+    this.game.addBall(ball);
+  }
+  
+  dispose() {
+    this.game.scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.arrow.geometry.dispose();
+    this.arrow.material.dispose();
   }
 }
+

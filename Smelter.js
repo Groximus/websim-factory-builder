@@ -1,40 +1,48 @@
 import * as THREE from 'three';
 
 export class Smelter {
-  constructor(scene, x, z, game) {
-    this.scene = scene;
-    this.x = x;
-    this.z = z;
+  constructor(game, gridPos) {
     this.game = game;
+    this.type = 'smelter';
+    this.gridPos = gridPos;
+    
+    const worldPos = game.grid.gridToWorld(gridPos);
     
     // Create visual
-    const geometry = new THREE.BoxGeometry(0.9, 0.6, 0.9);
-    const material = new THREE.MeshStandardMaterial({ color: 0xFF4500 });
-    this.mesh = new THREE.Mesh(geometry, material);
-    this.mesh.position.set(x, 0.3, z);
-    this.mesh.castShadow = true;
-    this.scene.add(this.mesh);
-    
-    // Add glow effect
-    const glowGeometry = new THREE.BoxGeometry(0.95, 0.65, 0.95);
-    const glowMaterial = new THREE.MeshBasicMaterial({ 
-      color: 0xFFA500,
-      transparent: true,
-      opacity: 0.3
+    const geometry = new THREE.CylinderGeometry(0.8, 0.9, 0.5, 8);
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xe74c3c,
+      metalness: 0.7,
+      roughness: 0.3,
+      emissive: 0xff6b6b,
+      emissiveIntensity: 0.3
     });
-    this.glow = new THREE.Mesh(glowGeometry, glowMaterial);
-    this.mesh.add(this.glow);
+    
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.position.copy(worldPos);
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    
+    game.scene.add(this.mesh);
+    
+    this.collectionRadius = 1;
   }
   
-  checkBall(ball) {
-    const ballPos = ball.body.position;
-    
-    if (Math.abs(ballPos.x - this.x) < 0.45 && 
-        Math.abs(ballPos.z - this.z) < 0.45 &&
-        ballPos.y < 1 && ballPos.y > 0) {
-      
-      this.game.addMoney(ball.value);
-      ball.toRemove = true;
-    }
+  checkCollision(ball) {
+    const distance = this.mesh.position.distanceTo(ball.mesh.position);
+    return distance < this.collectionRadius;
+  }
+  
+  update(delta) {
+    // Pulse effect
+    const scale = 1 + Math.sin(Date.now() * 0.003) * 0.05;
+    this.mesh.scale.set(scale, scale, scale);
+  }
+  
+  dispose() {
+    this.game.scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
   }
 }
+

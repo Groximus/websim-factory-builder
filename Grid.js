@@ -1,38 +1,67 @@
+import * as THREE from 'three';
+
 export class Grid {
-  constructor(width, height) {
-    this.width = width;
-    this.height = height;
-    this.cellSize = 1;
-    this.grid = Array(height).fill().map(() => Array(width).fill(null));
+  constructor(game) {
+    this.game = game;
+    this.cellSize = 2;
+    this.gridSize = 20;
+    this.grid = new Map();
+    
+    this.createGridHelper();
   }
   
-  gridToWorld(gridX, gridZ) {
+  createGridHelper() {
+    const size = this.gridSize * this.cellSize;
+    const divisions = this.gridSize;
+    const gridHelper = new THREE.GridHelper(size, divisions, 0x666666, 0x444444);
+    gridHelper.position.y = 0.01;
+    this.game.scene.add(gridHelper);
+  }
+  
+  worldToGrid(worldPos) {
     return {
-      x: (gridX - this.width / 2) * this.cellSize + this.cellSize / 2,
-      z: (gridZ - this.height / 2) * this.cellSize + this.cellSize / 2
+      x: Math.floor((worldPos.x + this.gridSize * this.cellSize / 2) / this.cellSize),
+      y: Math.floor(worldPos.y / this.cellSize),
+      z: Math.floor((worldPos.z + this.gridSize * this.cellSize / 2) / this.cellSize)
     };
   }
   
-  worldToGrid(worldX, worldZ) {
-    return {
-      x: Math.floor(worldX / this.cellSize + this.width / 2),
-      z: Math.floor(worldZ / this.cellSize + this.height / 2)
-    };
+  gridToWorld(gridPos) {
+    return new THREE.Vector3(
+      gridPos.x * this.cellSize - this.gridSize * this.cellSize / 2 + this.cellSize / 2,
+      gridPos.y * this.cellSize + this.cellSize / 2,
+      gridPos.z * this.cellSize - this.gridSize * this.cellSize / 2 + this.cellSize / 2
+    );
   }
   
-  canPlace(gridX, gridZ) {
-    if (gridX < 0 || gridX >= this.width || gridZ < 0 || gridZ >= this.height) {
-      return false;
-    }
-    return this.grid[gridZ][gridX] === null;
+  getKey(gridPos) {
+    return `${gridPos.x},${gridPos.y},${gridPos.z}`;
   }
   
-  placeObject(gridX, gridZ, type) {
-    if (this.canPlace(gridX, gridZ)) {
-      this.grid[gridZ][gridX] = type;
-      return true;
-    }
-    return false;
+  isOccupied(gridPos) {
+    return this.grid.has(this.getKey(gridPos));
+  }
+  
+  canPlace(gridPos) {
+    if (this.isOccupied(gridPos)) return false;
+    
+    // Must be on ground or on top of something
+    if (gridPos.y === 0) return true;
+    
+    const below = { x: gridPos.x, y: gridPos.y - 1, z: gridPos.z };
+    return this.isOccupied(below);
+  }
+  
+  placeObject(gridPos, object) {
+    this.grid.set(this.getKey(gridPos), object);
+  }
+  
+  removeObject(gridPos) {
+    this.grid.delete(this.getKey(gridPos));
+  }
+  
+  getObject(gridPos) {
+    return this.grid.get(this.getKey(gridPos));
   }
 }
 

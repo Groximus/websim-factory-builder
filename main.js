@@ -171,19 +171,28 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyR':
-      if (hoveredBelt && hoveredBelt.type === world.BELT_TYPES.CONVEYOR) {
-        world.rotateBelt(hoveredBelt);
+      if (currentHoveredBelt) {
+        // Rotate existing belt in place
+        const belt = currentHoveredBelt;
+        belt.dir = (belt.dir + 1) & 3;
+        belt.mesh.rotation.y = (belt.dir * Math.PI) / 2;
       } else {
         ui.rotateGhost();
       }
       break;
     case 'KeyX':
-      if (hoveredBelt && hoveredBelt.type === world.BELT_TYPES.CONVEYOR) {
-        world.removeBelt(hoveredBelt);
-        // belts share the same string type ids as inventory item types
-        ui.addToInventory(hoveredBelt.type, 1);
-        hoveredBelt = null;
-        beltTooltip.style.display = 'none';
+      if (currentHoveredBelt) {
+        const belt = currentHoveredBelt;
+        // Add back to inventory based on belt type
+        if (belt.type === world.BELT_TYPES.CONVEYOR) {
+          ui.addToInventory('conveyor', 1);
+        } else if (belt.type === world.BELT_TYPES.SPAWNER) {
+          ui.addToInventory('spawner', 1);
+        } else if (belt.type === world.BELT_TYPES.SMELTER) {
+          ui.addToInventory('smelter', 1);
+        }
+        world.removeBelt(belt);
+        currentHoveredBelt = null;
       }
       break;
   }
@@ -208,10 +217,10 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
- // Raycaster for tooltip & building
+// Raycaster for tooltip & building
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2(0, 0);
-let hoveredBelt = null;
+let currentHoveredBelt = null;
 
 // Main loop
 let lastTime = performance.now();
@@ -250,8 +259,31 @@ function animate() {
   // World update
   world.update(dt);
 
-  // Hover tooltip for balls
+  // Hover tooltip for balls & belts
   raycaster.setFromCamera(mouse, camera);
+
+  // Belt hover
+  const beltHit = world.raycastBelt(raycaster);
+  if (beltHit) {
+    currentHoveredBelt = beltHit.belt;
+
+    // Project belt position to screen and place tooltip above it
+    const worldPos = beltHit.belt.mesh.position.clone();
+    worldPos.y += 0.4;
+    const projected = worldPos.project(camera);
+    const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+    beltTooltip.style.display = 'block';
+    beltTooltip.style.left = `${sx}px`;
+    beltTooltip.style.top = `${sy}px`;
+    beltTooltip.textContent = 'X: Pick up   R: Rotate';
+  } else {
+    currentHoveredBelt = null;
+    beltTooltip.style.display = 'none';
+  }
+
+  // Ball hover
   const ballHit = world.raycastBall(raycaster);
   if (ballHit) {
     const { ball } = ballHit;
@@ -263,17 +295,6 @@ function animate() {
       `Material: ${ball.material}`;
   } else {
     ballTooltip.style.display = 'none';
-  }
-
-  // Hover tooltip for belts (conveyors)
-  const beltHit = world.raycastBelt(raycaster);
-  if (beltHit && beltHit.belt.type === world.BELT_TYPES.CONVEYOR) {
-    hoveredBelt = beltHit.belt;
-    beltTooltip.style.display = 'block';
-    beltTooltip.textContent = 'X: pick up\nR: rotate';
-  } else {
-    hoveredBelt = null;
-    beltTooltip.style.display = 'none';
   }
 
   // Info bar

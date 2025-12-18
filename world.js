@@ -297,7 +297,7 @@ export function createWorld(scene) {
   }
 
   function spawnBallFrom(belt) {
-    const size = 0.25 + Math.random() * 0.25;
+    const size = 0.25;
     const geo = new THREE.SphereGeometry(size, 16, 16);
 
     // Determine material based on vein under this spawner (if any)

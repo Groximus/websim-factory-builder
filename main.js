@@ -190,7 +190,9 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyT':
-      if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
+      if (currentHoveredBuilding &&
+          (currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR ||
+           currentHoveredBuilding.type === world.BUILDING_TYPES.RAMP)) {
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {
@@ -209,6 +211,8 @@ window.addEventListener('keydown', (e) => {
           ui.addToInventory('spawner', 1);
         } else if (building.type === world.BUILDING_TYPES.SMELTER) {
           ui.addToInventory('smelter', 1);
+        } else if (building.type === world.BUILDING_TYPES.RAMP) {
+          ui.addToInventory('ramp', 1);
         }
         world.removeBelt(building);
         currentHoveredBuilding = null;

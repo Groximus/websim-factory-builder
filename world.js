@@ -12,7 +12,8 @@ const MAX_Z = 3;
 const BELT_TYPES = {
   CONVEYOR: 'conveyor',
   SPAWNER: 'spawner',
-  SMELTER: 'smelter'
+  SMELTER: 'smelter',
+  RAMP: 'ramp'
 };
 
 // Alias used everywhere to refer to placeable buildings
@@ -125,6 +126,7 @@ export function createWorld(scene) {
   const beltMat = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.2, roughness: 0.5 });
   const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
   const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
+  const rampMat = new THREE.MeshStandardMaterial({ color: 0x4caf50, metalness: 0.4, roughness: 0.5 });
 
   // Pointed arrow to show belt/spawner direction
   const arrowBaseGeo = new THREE.BoxGeometry(TILE_SIZE * 0.18, 0.03, TILE_SIZE * 0.4);
@@ -175,6 +177,7 @@ export function createWorld(scene) {
   function beltMaterialForType(type) {
     if (type === BELT_TYPES.SPAWNER) return spawnerMat;
     if (type === BELT_TYPES.SMELTER) return smelterMat;
+    if (type === BELT_TYPES.RAMP) return rampMat;
     return beltMat;
   }
 
@@ -201,7 +204,7 @@ export function createWorld(scene) {
     mesh.receiveShadow = true;
 
     let arrowMesh = null;
-    if (type === BELT_TYPES.CONVEYOR || type === BELT_TYPES.SPAWNER) {
+    if (type === BELT_TYPES.CONVEYOR || type === BELT_TYPES.SPAWNER || type === BELT_TYPES.RAMP) {
       arrowMesh = createArrowMesh();
       mesh.add(arrowMesh);
     }
@@ -214,7 +217,7 @@ export function createWorld(scene) {
       dir, // 0 +Z, 1 +X, 2 -Z, 3 -X
       mesh,
       arrowMesh,
-      // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
+      // For directional movers (conveyor / ramp), when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed: false,
       spawnTimer: Math.random() * 1.5 + 0.5
     };
@@ -367,7 +370,33 @@ export function createWorld(scene) {
       if (belt) {
         // move along belt direction, keep near belt height
         const center = tileCenter(belt.x, belt.y, belt.z);
-        const targetY = center.y + 0.15;
+
+        // Vertical positioning: flat for normal conveyors/smelters, sloped for ramps.
+        let targetY;
+        if (belt.type === BELT_TYPES.RAMP) {
+          const upperZ = Math.min(belt.z + 1, MAX_Z - 1);
+          const upperCenter = tileCenter(belt.x, belt.y, upperZ);
+
+          const dirVecHeight = new THREE.Vector3();
+          switch (belt.dir) {
+            case 0: dirVecHeight.set(0, 0, 1); break;
+            case 1: dirVecHeight.set(1, 0, 0); break;
+            case 2: dirVecHeight.set(0, 0, -1); break;
+            case 3: dirVecHeight.set(-1, 0, 0); break;
+          }
+          dirVecHeight.normalize();
+
+          const rel = new THREE.Vector3().subVectors(pos, center);
+          let progress = rel.dot(dirVecHeight) / (TILE_SIZE * 0.45); // roughly -1..1 across a tile
+          progress = THREE.MathUtils.clamp(progress * 0.5 + 0.5, 0, 1); // map to 0..1
+
+          const baseY = center.y + 0.05;
+          const topY = upperCenter.y + 0.15;
+          targetY = THREE.MathUtils.lerp(baseY, topY, progress);
+        } else {
+          targetY = center.y + 0.15;
+        }
+
         pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
         ball.velocity.y = 0;
 
@@ -400,9 +429,8 @@ export function createWorld(scene) {
         }
         dirVec.normalize();
 
-        // For conveyors, allow flipping the movement direction 180° without rotating the mesh
-        const dirSign =
-          (belt.type === BELT_TYPES.CONVEYOR && belt.reversed) ? -1 : 1;
+        // Allow flipping the movement direction 180° without rotating the mesh (used for conveyors and ramps)
+        const dirSign = belt.reversed ? -1 : 1;
 
         const moveSpeed = 2.2;
         ball.velocity.x = dirVec.x * moveSpeed * dirSign;

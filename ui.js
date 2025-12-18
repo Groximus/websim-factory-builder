@@ -6,19 +6,22 @@ import * as THREE from 'three';
 const ITEM_TYPES = {
   CONVEYOR: 'conveyor',
   SPAWNER: 'spawner',
-  SMELTER: 'smelter'
+  SMELTER: 'smelter',
+  RAMP: 'ramp'
 };
 
 const typeLabels = {
   [ITEM_TYPES.CONVEYOR]: 'Conveyor',
   [ITEM_TYPES.SPAWNER]: 'Spawner',
-  [ITEM_TYPES.SMELTER]: 'Smelter'
+  [ITEM_TYPES.SMELTER]: 'Smelter',
+  [ITEM_TYPES.RAMP]: 'Ramp'
 };
 
 const typeColors = {
   [ITEM_TYPES.CONVEYOR]: '#bbbbbb',
   [ITEM_TYPES.SPAWNER]: '#5aa2ff',
-  [ITEM_TYPES.SMELTER]: '#ff7a5a'
+  [ITEM_TYPES.SMELTER]: '#ff7a5a',
+  [ITEM_TYPES.RAMP]: '#4caf50'
 };
 
 export function setupInventoryUI({
@@ -39,7 +42,8 @@ export function setupInventoryUI({
   const inventory = [
     { type: ITEM_TYPES.CONVEYOR, count: 6 },
     { type: ITEM_TYPES.SPAWNER, count: 1 },
-    { type: ITEM_TYPES.SMELTER, count: 2 }
+    { type: ITEM_TYPES.SMELTER, count: 2 },
+    { type: ITEM_TYPES.RAMP, count: 2 }
   ];
 
   // Current "building placement" mode (for placing any building type from inventory).
@@ -94,9 +98,12 @@ export function setupInventoryUI({
         </div>
         <div class="inventory-item-meta">
           <span>${item.count}x</span>
-          <span>${item.type === ITEM_TYPES.CONVEYOR ? 'Moves balls' :
-                    item.type === ITEM_TYPES.SPAWNER ? 'Spawns balls' :
-                    'Converts to $'}</span>
+          <span>${
+            item.type === ITEM_TYPES.CONVEYOR ? 'Moves balls' :
+            item.type === ITEM_TYPES.SPAWNER ? 'Spawns balls' :
+            item.type === ITEM_TYPES.RAMP ? 'Moves balls up' :
+            'Converts to $'
+          }</span>
         </div>
       `;
       el.addEventListener('click', () => {
@@ -272,9 +279,11 @@ export function setupInventoryUI({
     if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) return;
     if (z < 0 || z >= world.MAX_Z) return;
 
-    const type = buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
-                 : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
-                 : world.BELT_TYPES.SMELTER;
+    const type =
+      buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
+      : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
+      : buildMode.type === ITEM_TYPES.RAMP ? world.BELT_TYPES.RAMP
+      : world.BELT_TYPES.SMELTER;
 
     if (!world.canPlace(type, gx, gy, z)) return;
 
@@ -447,9 +456,11 @@ export function setupInventoryUI({
       return;
     }
 
-    const beltType = buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
-                      : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
-                      : world.BELT_TYPES.SMELTER;
+    const beltType =
+      buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
+      : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
+      : buildMode.type === ITEM_TYPES.RAMP ? world.BELT_TYPES.RAMP
+      : world.BELT_TYPES.SMELTER;
 
     const can = world.canPlace(beltType, gx, gy, z);
     buildMode.ghostMesh.material.color.set(can ? 0xffffff : 0xff5555);

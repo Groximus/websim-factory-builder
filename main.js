@@ -307,7 +307,18 @@ function animate() {
     buildingTooltip.style.display = 'block';
     buildingTooltip.style.left = `${sx}px`;
     buildingTooltip.style.top = `${sy}px`;
-    buildingTooltip.textContent = isInBuildMode ? 'X: Pick up' : 'X: Pick up   R: Rotate   T: Direction';
+
+    if (isInBuildMode) {
+      // While in build mode, only allow picking up existing buildings
+      buildingTooltip.textContent = 'X: Pick up';
+    } else {
+      // Outside build mode, allow rotate on all buildings, and direction flip only on conveyors
+      if (currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
+        buildingTooltip.textContent = 'X: Pick up   R: Rotate   T: Direction';
+      } else {
+        buildingTooltip.textContent = 'X: Pick up   R: Rotate';
+      }
+    }
   } else {
     currentHoveredBuilding = null;
     buildingTooltip.style.display = 'none';

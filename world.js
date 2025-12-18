@@ -204,6 +204,7 @@ export function createWorld(scene) {
     const mesh = new THREE.Mesh(geo, beltMaterialForType(type));
     const pos = tileCenter(x, y, z);
     mesh.position.copy(pos);
+    mesh.rotation.order = 'YXZ'; // Y rotation applied first (around world axis), then X
     mesh.rotation.y = (dir * Math.PI) / 2;
     
     // Ramps are angled upward

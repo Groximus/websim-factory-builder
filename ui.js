@@ -135,6 +135,7 @@ export function setupInventoryUI({
       scene.remove(buildMode.ghostMesh);
     }
     const ghostMesh = new THREE.Mesh(beltGeo, ghostMat);
+    ghostMesh.rotation.order = 'YXZ'; // Match building rotation order
     ghostMesh.visible = false;
     scene.add(ghostMesh);
 

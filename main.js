@@ -7,10 +7,18 @@ import { setupInventoryUI } from './ui.js';
 window.addEventListener('unhandledrejection', (event) => {
   // Avoid crashes from async errors (e.g. when exiting pointer lock mid-action)
   const reason = event.reason;
-  const msg = typeof reason === 'string' ? reason : reason && reason.message;
+  let msg = '';
+  
+  if (typeof reason === 'string') {
+    msg = reason;
+  } else if (reason && reason.message) {
+    msg = reason.message;
+  } else if (reason && reason.toString) {
+    msg = reason.toString();
+  }
 
   // Ignore benign rejections caused by exiting pointer lock mid-request
-  if (msg === 'The user has exited the lock before this request was completed.') {
+  if (msg.includes('user has exited the lock')) {
     event.preventDefault();
     return;
   }

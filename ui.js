@@ -133,9 +133,6 @@ export function setupInventoryUI({
   function enterBuildMode(type) {
     if (buildMode && buildMode.ghostMesh) {
       scene.remove(buildMode.ghostMesh);
-      if (buildMode.arrowMesh) {
-        scene.remove(buildMode.arrowMesh);
-      }
     }
     const ghostMesh = new THREE.Mesh(beltGeo, ghostMat);
     ghostMesh.visible = false;
@@ -143,7 +140,7 @@ export function setupInventoryUI({
 
     const arrowMesh = createGhostArrowMesh();
     arrowMesh.visible = false;
-    scene.add(arrowMesh);
+    ghostMesh.add(arrowMesh); // Make arrow a child of ghost mesh
 
     buildMode = {
       type,
@@ -170,17 +167,12 @@ export function setupInventoryUI({
     if (buildMode.ghostMesh) {
       buildMode.ghostMesh.rotation.y = rotY;
     }
-    if (buildMode.arrowMesh) {
-      buildMode.arrowMesh.rotation.y = rotY;
-    }
+    // Arrow rotates with ghost mesh now (no separate rotation needed)
   }
 
   function exitBuildMode() {
     if (buildMode && buildMode.ghostMesh) {
       scene.remove(buildMode.ghostMesh);
-    }
-    if (buildMode && buildMode.arrowMesh) {
-      scene.remove(buildMode.arrowMesh);
     }
     buildMode = null;
     buildGhostLabel.style.display = 'none';
@@ -467,11 +459,19 @@ export function setupInventoryUI({
 
     buildMode.ghostMesh.position.copy(centerPos);
     buildMode.ghostMesh.rotation.y = rotY;
+    
+    // Apply ramp-specific transformations
+    const isRamp = buildMode.type === 'ramp';
+    if (isRamp) {
+      buildMode.ghostMesh.rotation.x = -Math.PI / 4;
+      buildMode.ghostMesh.position.y += world.TILE_SIZE * 0.35;
+    } else {
+      buildMode.ghostMesh.rotation.x = 0;
+    }
 
     if (buildMode.arrowMesh) {
       buildMode.arrowMesh.visible = true;
-      buildMode.arrowMesh.position.set(centerPos.x, centerPos.y + beltGeo.parameters.height * 0.7, centerPos.z);
-      buildMode.arrowMesh.rotation.y = rotY;
+      // Arrow is now a child of ghost mesh, so it inherits position/rotation
     }
   }
 

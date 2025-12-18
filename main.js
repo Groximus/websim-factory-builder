@@ -180,7 +180,7 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyR':
-      if (currentHoveredBuilding) {
+      if (currentHoveredBuilding && buildGhostLabel.style.display === 'none') {
         // Rotate existing building in place (only meaningful for directional buildings like conveyors/spawners)
         const building = currentHoveredBuilding;
         building.dir = (building.dir + 1) & 3;
@@ -190,7 +190,7 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyT':
-      if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
+      if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR && buildGhostLabel.style.display === 'none') {
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {
@@ -285,6 +285,7 @@ function animate() {
 
   // Building hover (any placeable building: conveyors, smelters, spawners, etc.)
   const buildingHit = world.raycastBuilding(raycaster);
+  const isInBuildMode = buildGhostLabel.style.display !== 'none';
   if (buildingHit) {
     currentHoveredBuilding = buildingHit.building;
 
@@ -298,7 +299,7 @@ function animate() {
     buildingTooltip.style.display = 'block';
     buildingTooltip.style.left = `${sx}px`;
     buildingTooltip.style.top = `${sy}px`;
-    buildingTooltip.textContent = 'X: Pick up   R: Rotate   T: Direction';
+    buildingTooltip.textContent = isInBuildMode ? 'X: Pick up' : 'X: Pick up   R: Rotate   T: Direction';
   } else {
     currentHoveredBuilding = null;
     buildingTooltip.style.display = 'none';

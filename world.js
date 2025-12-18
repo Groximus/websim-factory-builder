@@ -214,6 +214,8 @@ export function createWorld(scene) {
       dir, // 0 +Z, 1 +X, 2 -Z, 3 -X
       mesh,
       arrowMesh,
+      // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
+      reversed: false,
       spawnTimer: Math.random() * 1.5 + 0.5
     };
     grid[x][y][z] = belt;
@@ -397,9 +399,14 @@ export function createWorld(scene) {
           case 3: dirVec.set(-1, 0, 0); break;
         }
         dirVec.normalize();
+
+        // For conveyors, allow flipping the movement direction 180° without rotating the mesh
+        const dirSign =
+          (belt.type === BELT_TYPES.CONVEYOR && belt.reversed) ? -1 : 1;
+
         const moveSpeed = 2.2;
-        ball.velocity.x = dirVec.x * moveSpeed;
-        ball.velocity.z = dirVec.z * moveSpeed;
+        ball.velocity.x = dirVec.x * moveSpeed * dirSign;
+        ball.velocity.z = dirVec.z * moveSpeed * dirSign;
 
         if (belt.type === BELT_TYPES.SMELTER) {
           const dx = pos.x - center.x;

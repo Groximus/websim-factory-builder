@@ -191,10 +191,12 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyT':
       if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
-        // Change conveyor movement direction (and its arrow) while keeping it snapped in place
-        const conveyor = currentHoveredBuilding;
-        conveyor.dir = (conveyor.dir + 1) & 3;
-        conveyor.mesh.rotation.y = (conveyor.dir * Math.PI) / 2;
+        const building = currentHoveredBuilding;
+        building.reversed = !building.reversed;
+        if (building.arrowMesh) {
+          // Flip only the arrow direction by 180°, without rotating the whole building mesh
+          building.arrowMesh.rotation.y = building.reversed ? Math.PI : 0;
+        }
       }
       break;
     case 'KeyX':
@@ -294,13 +296,7 @@ function animate() {
     buildingTooltip.style.display = 'block';
     buildingTooltip.style.left = `${sx}px`;
     buildingTooltip.style.top = `${sy}px`;
-
-    // Show additional "T: Direction" control when hovering conveyors
-    if (buildingHit.building.type === world.BUILDING_TYPES.CONVEYOR) {
-      buildingTooltip.textContent = 'X: Pick up   R: Rotate   T: Direction';
-    } else {
-      buildingTooltip.textContent = 'X: Pick up   R: Rotate';
-    }
+    buildingTooltip.textContent = 'X: Pick up   R: Rotate   T: Direction';
   } else {
     currentHoveredBuilding = null;
     buildingTooltip.style.display = 'none';

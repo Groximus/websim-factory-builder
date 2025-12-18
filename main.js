@@ -190,9 +190,7 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyT':
-      if (currentHoveredBuilding &&
-          (currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR ||
-           currentHoveredBuilding.type === world.BUILDING_TYPES.RAMP)) {
+      if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {

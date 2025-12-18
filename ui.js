@@ -146,6 +146,7 @@ export function setupInventoryUI({
     buildMode = {
       type,
       dir: 0,
+      reversed: false,
       ghostMesh,
       arrowMesh
     };
@@ -169,6 +170,15 @@ export function setupInventoryUI({
       buildMode.ghostMesh.rotation.y = rotY;
     }
     // Arrow rotates with ghost mesh now (no separate rotation needed)
+  }
+
+  function toggleGhostDirection() {
+    if (!buildMode) return;
+    if (buildMode.type !== ITEM_TYPES.CONVEYOR && buildMode.type !== ITEM_TYPES.RAMP) return;
+    buildMode.reversed = !buildMode.reversed;
+    if (buildMode.arrowMesh) {
+      buildMode.arrowMesh.rotation.y = buildMode.reversed ? Math.PI : 0;
+    }
   }
 
   function exitBuildMode() {
@@ -282,7 +292,8 @@ export function setupInventoryUI({
       x: gx,
       y: gy,
       z,
-      dir: buildMode.dir
+      dir: buildMode.dir,
+      reversed: buildMode.reversed
     });
     if (!placed) return;
 
@@ -472,6 +483,7 @@ export function setupInventoryUI({
 
     if (buildMode.arrowMesh) {
       buildMode.arrowMesh.visible = true;
+      buildMode.arrowMesh.rotation.y = buildMode.reversed ? Math.PI : 0;
       // Arrow is now a child of ghost mesh, so it inherits position/rotation
     }
   }
@@ -485,6 +497,7 @@ export function setupInventoryUI({
   return {
     toggleInventory,
     rotateGhost,
+    toggleGhostDirection,
     updateGhost,
     addToInventory
   };

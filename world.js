@@ -185,7 +185,7 @@ export function createWorld(scene) {
   }
 
   function placeBelt(data) {
-    const { x, y, z, type, dir } = data;
+    const { x, y, z, type, dir, reversed = false } = data;
     if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return null;
     if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return null;
     if (z > 0 && !grid[x][y][z - 1]) return null;
@@ -219,6 +219,7 @@ export function createWorld(scene) {
     let arrowMesh = null;
     if (type === BELT_TYPES.CONVEYOR || type === BELT_TYPES.SPAWNER || type === BELT_TYPES.RAMP) {
       arrowMesh = createArrowMesh();
+      arrowMesh.rotation.y = reversed ? Math.PI : 0;
       mesh.add(arrowMesh);
     }
 
@@ -248,7 +249,7 @@ export function createWorld(scene) {
       arrowMesh,
       collisionBox,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
-      reversed: false,
+      reversed,
       spawnTimer: Math.random() * 1.5 + 0.5
     };
     grid[x][y][z] = belt;

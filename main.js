@@ -198,7 +198,11 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyT':
-      if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR && buildGhostLabel.style.display === 'none') {
+      if (buildGhostLabel.style.display !== 'none') {
+        // In build mode: toggle ghost direction
+        ui.toggleGhostDirection();
+      } else if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
+        // Not in build mode: toggle placed building direction
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {
@@ -307,18 +311,7 @@ function animate() {
     buildingTooltip.style.display = 'block';
     buildingTooltip.style.left = `${sx}px`;
     buildingTooltip.style.top = `${sy}px`;
-
-    if (isInBuildMode) {
-      // While in build mode, only allow picking up existing buildings
-      buildingTooltip.textContent = 'X: Pick up';
-    } else {
-      // Outside build mode, allow rotate on all buildings, and direction flip only on conveyors
-      if (currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
-        buildingTooltip.textContent = 'X: Pick up   R: Rotate   T: Direction';
-      } else {
-        buildingTooltip.textContent = 'X: Pick up   R: Rotate';
-      }
-    }
+    buildingTooltip.textContent = isInBuildMode ? 'X: Pick up' : 'X: Pick up   R: Rotate   T: Direction';
   } else {
     currentHoveredBuilding = null;
     buildingTooltip.style.display = 'none';

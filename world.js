@@ -188,7 +188,7 @@ export function createWorld(scene) {
     const { x, y, z, type, dir } = data;
     if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return null;
     if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return null;
-    if (z > 0 && !grid[x][y][z - 1]) return null; // must stack
+    if (z > 0 && !grid[x][y][z - 1]) return null;
 
     const existing = grid[x][y][z];
     if (existing) return null;
@@ -224,12 +224,29 @@ export function createWorld(scene) {
 
     scene.add(mesh);
 
+    // Create collision box matching the plate size (0.9 x 0.9)
+    const collisionBox = new THREE.Box3();
+    const halfSize = TILE_SIZE * 0.9 / 2;
+    const boxHeight = 0.08;
+    
+    if (isRamp) {
+      // For ramps, create a rotated collision box
+      // The ramp is angled at 45 degrees, so we need a larger vertical extent
+      const rampHalfHeight = TILE_SIZE * 0.5;
+      collisionBox.min.set(pos.x - halfSize, pos.y, pos.z - halfSize);
+      collisionBox.max.set(pos.x + halfSize, pos.y + rampHalfHeight, pos.z + halfSize);
+    } else {
+      collisionBox.min.set(pos.x - halfSize, pos.y, pos.z - halfSize);
+      collisionBox.max.set(pos.x + halfSize, pos.y + boxHeight, pos.z + halfSize);
+    }
+
     const belt = {
       type,
       x, y, z,
       dir, // 0 +Z, 1 +X, 2 -Z, 3 -X
       mesh,
       arrowMesh,
+      collisionBox,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed: false,
       spawnTimer: Math.random() * 1.5 + 0.5
@@ -376,34 +393,88 @@ export function createWorld(scene) {
       if (!ball.alive) continue;
 
       const pos = ball.mesh.position;
+      
+      // Check collision with all belts
+      let onBelt = null;
+      let onRamp = null;
+      
+      for (const belt of objects.belts) {
+        if (belt.type === BELT_TYPES.SPAWNER || belt.type === BELT_TYPES.SMELTER) continue;
+        
+        // Check if ball overlaps with belt collision box
+        const ballBox = new THREE.Box3().setFromCenterAndSize(
+          pos,
+          new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
+        );
+        
+        if (ballBox.intersectsBox(belt.collisionBox)) {
+          if (belt.type === BELT_TYPES.RAMP) {
+            onRamp = belt;
+          } else if (belt.type === BELT_TYPES.CONVEYOR) {
+            onBelt = belt;
+          }
+          break; // Use first collision found
+        }
+      }
+      
       const { x, y } = worldToGrid(pos);
-      // Find the belt that is closest in height to this ball, instead of always the top-most.
       let belt = getClosestBeltAt(x, y, pos.y, maxVerticalInfluence);
 
-      if (belt) {
-        // move along belt direction, keep near belt height
+      // Handle ramp collision and movement
+      if (onRamp) {
+        belt = onRamp;
         const center = tileCenter(belt.x, belt.y, belt.z);
         
-        // Ramps lift balls upward
-        const isRamp = belt.type === BELT_TYPES.RAMP;
-        const targetY = isRamp ? center.y + TILE_SIZE * 0.5 : center.y + 0.15;
-        pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
+        // Push ball up along ramp
+        const targetY = center.y + TILE_SIZE * 0.7;
+        pos.y = Math.max(pos.y, center.y);
+        ball.velocity.y = 3.5; // upward velocity
         
-        if (isRamp) {
-          // Ramps move balls up gradually
-          ball.velocity.y = 2.5;
-        } else {
-          ball.velocity.y = 0;
+        // Move forward along ramp direction
+        const dirVec = new THREE.Vector3();
+        switch (belt.dir) {
+          case 0: dirVec.set(0, 0, 1); break;
+          case 1: dirVec.set(1, 0, 0); break;
+          case 2: dirVec.set(0, 0, -1); break;
+          case 3: dirVec.set(-1, 0, 0); break;
         }
+        dirVec.normalize();
+        
+        const moveSpeed = 2.2;
+        ball.velocity.x = dirVec.x * moveSpeed;
+        ball.velocity.z = dirVec.z * moveSpeed;
+        
+        ball.offConveyorTime = 0;
+        
+        // Center ball on perpendicular axis
+        const centerLerp = 10 * dt;
+        switch (belt.dir) {
+          case 0: // +Z
+          case 2: // -Z
+            pos.x = THREE.MathUtils.lerp(pos.x, center.x, centerLerp);
+            break;
+          case 1: // +X
+          case 3: // -X
+            pos.z = THREE.MathUtils.lerp(pos.z, center.z, centerLerp);
+            break;
+        }
+      } else if (onBelt || belt) {
+        // Regular belt collision handling
+        if (onBelt) belt = onBelt;
+        
+        const center = tileCenter(belt.x, belt.y, belt.z);
+        const targetY = center.y + 0.15;
+        pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
+        ball.velocity.y = 0;
 
-        // Reset off-conveyor timer if we are on a conveyor or ramp; otherwise, keep counting.
+        // Reset off-conveyor timer if we are on a conveyor or ramp
         if (belt.type === BELT_TYPES.CONVEYOR || belt.type === BELT_TYPES.RAMP) {
           ball.offConveyorTime = 0;
         } else {
           ball.offConveyorTime += dt;
         }
 
-        // Center ball on the axis perpendicular to movement (X belt -> center Z, Z belt -> center X)
+        // Center ball on the axis perpendicular to movement
         const centerLerp = 10 * dt;
         switch (belt.dir) {
           case 0: // +Z
@@ -464,37 +535,9 @@ export function createWorld(scene) {
       pos.addScaledVector(ball.velocity, dt);
 
       // floor collision – only when not currently supported by a building
-      if (!belt && pos.y - ball.size < floorY) {
+      if (!belt && !onBelt && !onRamp && pos.y - ball.size < floorY) {
         pos.y = floorY + ball.size;
         if (ball.velocity.y < 0) ball.velocity.y *= -0.3;
-      }
-
-      // Belt collision - prevent balls from passing through belt meshes
-      for (const checkBelt of objects.belts) {
-        const beltPos = checkBelt.mesh.position;
-        const beltSize = TILE_SIZE * 0.45;
-        const beltHeight = 0.04;
-        
-        // Simple AABB collision for horizontal sides
-        const dx = Math.abs(pos.x - beltPos.x);
-        const dy = pos.y - beltPos.y;
-        const dz = Math.abs(pos.z - beltPos.z);
-        
-        // Check if ball is at roughly the same height and colliding horizontally
-        if (dy > -ball.size && dy < beltHeight + ball.size) {
-          if (dx < beltSize + ball.size && dz < beltSize) {
-            // Collision on X axis
-            const side = pos.x > beltPos.x ? 1 : -1;
-            pos.x = beltPos.x + side * (beltSize + ball.size);
-            ball.velocity.x *= -0.3;
-          }
-          if (dz < beltSize + ball.size && dx < beltSize) {
-            // Collision on Z axis
-            const side = pos.z > beltPos.z ? 1 : -1;
-            pos.z = beltPos.z + side * (beltSize + ball.size);
-            ball.velocity.z *= -0.3;
-          }
-        }
       }
 
       // soft bounds

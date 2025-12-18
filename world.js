@@ -469,6 +469,34 @@ export function createWorld(scene) {
         if (ball.velocity.y < 0) ball.velocity.y *= -0.3;
       }
 
+      // Belt collision - prevent balls from passing through belt meshes
+      for (const checkBelt of objects.belts) {
+        const beltPos = checkBelt.mesh.position;
+        const beltSize = TILE_SIZE * 0.45;
+        const beltHeight = 0.04;
+        
+        // Simple AABB collision for horizontal sides
+        const dx = Math.abs(pos.x - beltPos.x);
+        const dy = pos.y - beltPos.y;
+        const dz = Math.abs(pos.z - beltPos.z);
+        
+        // Check if ball is at roughly the same height and colliding horizontally
+        if (dy > -ball.size && dy < beltHeight + ball.size) {
+          if (dx < beltSize + ball.size && dz < beltSize) {
+            // Collision on X axis
+            const side = pos.x > beltPos.x ? 1 : -1;
+            pos.x = beltPos.x + side * (beltSize + ball.size);
+            ball.velocity.x *= -0.3;
+          }
+          if (dz < beltSize + ball.size && dx < beltSize) {
+            // Collision on Z axis
+            const side = pos.z > beltPos.z ? 1 : -1;
+            pos.z = beltPos.z + side * (beltSize + ball.size);
+            ball.velocity.z *= -0.3;
+          }
+        }
+      }
+
       // soft bounds
       if (Math.abs(pos.x) > GRID_W * TILE_SIZE * 0.6 ||
           Math.abs(pos.z) > GRID_H * TILE_SIZE * 0.6) {

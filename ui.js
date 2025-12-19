@@ -151,7 +151,7 @@ export function setupInventoryUI({
       arrowMesh
     };
     buildGhostLabel.style.display = 'block';
-    buildGhostLabel.textContent = `${typeLabels[type]} – R to rotate, click to place`;
+    buildGhostLabel.textContent = `${typeLabels[type]} – R to rotate, click to place, F to cancel`;
 
     // When entering build mode, close inventory and turn on mouse look (FPS)
     if (inventoryPanel) {
@@ -499,7 +499,8 @@ export function setupInventoryUI({
     rotateGhost,
     toggleGhostDirection,
     updateGhost,
-    addToInventory
+    addToInventory,
+    exitBuildMode
   };
 }
 

@@ -211,6 +211,12 @@ window.addEventListener('keydown', (e) => {
         }
       }
       break;
+    case 'KeyF':
+      if (buildGhostLabel.style.display !== 'none') {
+        // In build mode: cancel building placement
+        ui.exitBuildMode();
+      }
+      break;
     case 'KeyX':
       if (currentHoveredBuilding) {
         const building = currentHoveredBuilding;

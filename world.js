@@ -134,8 +134,9 @@ const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3
 const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
 const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
 
-// Taller block geometry for grinder / polisher (visual only, collision stays like a belt)
-const processorGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, TILE_SIZE * 0.7, TILE_SIZE * 0.9);
+ // Taller block geometry for grinder / polisher (visual only, collision stays like a belt)
+ // Height is now as tall as their depth (0.9 * TILE_SIZE)
+const processorGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, TILE_SIZE * 0.9, TILE_SIZE * 0.9);
 
 // Thin side walls for grinder / polisher visual “tunnel”
 const processorWallGeo = new THREE.BoxGeometry(TILE_SIZE * 0.05, TILE_SIZE * 0.7, TILE_SIZE * 0.9);
@@ -231,7 +232,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     mesh.receiveShadow = true;
 
     // Visual side walls for grinder / polisher so balls look like they pass through a tunnel.
-    // These are visual only; collision stays the same flat belt box.
+    // These are visual only; collision is handled via sideWallBoxes on the belt.
     if (isProcessor) {
       const wallMat = type === BELT_TYPES.GRINDER ? grinderMat : polisherMat;
 
@@ -269,16 +270,90 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     const collisionBox = new THREE.Box3();
     const halfSize = TILE_SIZE * 0.9 / 2;
     const boxHeight = 0.08;
-    
+
     if (isRamp) {
       // For ramps, create a rotated collision box
       // The ramp is angled at 45 degrees, so we need a larger vertical extent
       const rampHalfHeight = TILE_SIZE * 0.5;
       collisionBox.min.set(pos.x - halfSize, pos.y, pos.z - halfSize);
       collisionBox.max.set(pos.x + halfSize, pos.y + rampHalfHeight, pos.z + halfSize);
+    } else if (isProcessor) {
+      // For grinders/polishers, extend collision vertically to match their taller body
+      const processorHalfHeight = TILE_SIZE * 0.9 / 2;
+      collisionBox.min.set(pos.x - halfSize, pos.y - processorHalfHeight, pos.z - halfSize);
+      collisionBox.max.set(pos.x + halfSize, pos.y + processorHalfHeight, pos.z + halfSize);
     } else {
       collisionBox.min.set(pos.x - halfSize, pos.y, pos.z - halfSize);
       collisionBox.max.set(pos.x + halfSize, pos.y + boxHeight, pos.z + halfSize);
+    }
+
+    // Side wall collision boxes for grinders/polishers: two walls on the sides, open on entry/exit.
+    let sideWallBoxes = null;
+    if (isProcessor) {
+      const halfDepth = TILE_SIZE * 0.9 / 2;
+      const wallThickness = TILE_SIZE * 0.05;
+      const halfWallThickness = wallThickness / 2;
+      const halfWidth = TILE_SIZE * 0.45;
+      const halfHeight = TILE_SIZE * 0.9 / 2;
+
+      const leftBox = new THREE.Box3();
+      const rightBox = new THREE.Box3();
+
+      if (dir === 0 || dir === 2) {
+        // Forward/back along Z, walls to left/right in X
+        const leftCenterX = pos.x - halfWidth;
+        const rightCenterX = pos.x + halfWidth;
+
+        leftBox.min.set(
+          leftCenterX - halfWallThickness,
+          pos.y - halfHeight,
+          pos.z - halfDepth
+        );
+        leftBox.max.set(
+          leftCenterX + halfWallThickness,
+          pos.y + halfHeight,
+          pos.z + halfDepth
+        );
+
+        rightBox.min.set(
+          rightCenterX - halfWallThickness,
+          pos.y - halfHeight,
+          pos.z - halfDepth
+        );
+        rightBox.max.set(
+          rightCenterX + halfWallThickness,
+          pos.y + halfHeight,
+          pos.z + halfDepth
+        );
+      } else {
+        // Forward/back along X, walls to top/bottom in Z
+        const topCenterZ = pos.z - halfWidth;
+        const bottomCenterZ = pos.z + halfWidth;
+
+        leftBox.min.set(
+          pos.x - halfDepth,
+          pos.y - halfHeight,
+          topCenterZ - halfWallThickness
+        );
+        leftBox.max.set(
+          pos.x + halfDepth,
+          pos.y + halfHeight,
+          topCenterZ + halfWallThickness
+        );
+
+        rightBox.min.set(
+          pos.x - halfDepth,
+          pos.y - halfHeight,
+          bottomCenterZ - halfWallThickness
+        );
+        rightBox.max.set(
+          pos.x + halfDepth,
+          pos.y + halfHeight,
+          bottomCenterZ + halfWallThickness
+        );
+      }
+
+      sideWallBoxes = [leftBox, rightBox];
     }
 
     const belt = {
@@ -288,6 +363,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       mesh,
       arrowMesh,
       collisionBox,
+      sideWallBoxes,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed,
       // For processors like grinder/polisher, track which balls have already been processed.
@@ -451,20 +527,52 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       // Check collision with all belts
       let onBelt = null;
       let onRamp = null;
-      
+
       for (const belt of objects.belts) {
         if (belt.type === BELT_TYPES.SPAWNER || belt.type === BELT_TYPES.SMELTER) continue;
-        
-        // Check if ball overlaps with belt collision box
+
+        // Check if ball overlaps with belt collision box or processor side walls
         const ballBox = new THREE.Box3().setFromCenterAndSize(
           pos,
           new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
         );
-        
+
+        // Processor side-wall collisions: prevent balls from passing through the solid sides.
+        if (
+          (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) &&
+          belt.sideWallBoxes
+        ) {
+          const center = tileCenter(belt.x, belt.y, belt.z);
+          for (const wallBox of belt.sideWallBoxes) {
+            if (ballBox.intersectsBox(wallBox)) {
+              if (belt.dir === 0 || belt.dir === 2) {
+                // Walls block movement in X
+                if (pos.x > center.x) {
+                  pos.x = wallBox.max.x + ball.size;
+                } else {
+                  pos.x = wallBox.min.x - ball.size;
+                }
+                ball.velocity.x = 0;
+              } else {
+                // Walls block movement in Z
+                if (pos.z > center.z) {
+                  pos.z = wallBox.max.z + ball.size;
+                } else {
+                  pos.z = wallBox.min.z - ball.size;
+                }
+                ball.velocity.z = 0;
+              }
+            }
+          }
+        }
+
         if (ballBox.intersectsBox(belt.collisionBox)) {
           if (belt.type === BELT_TYPES.RAMP) {
             onRamp = belt;
           } else if (belt.type === BELT_TYPES.CONVEYOR) {
+            onBelt = belt;
+          } else if (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) {
+            // Treat grinders/polishers as belts for support/movement logic
             onBelt = belt;
           }
           break; // Use first collision found

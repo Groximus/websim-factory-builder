@@ -928,8 +928,48 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         const isProcessor = belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER;
         const isDropBuff = belt.type === BELT_TYPES.DROP_BUFF;
         
-        // Drop buff doesn't center balls - they fall freely through the hole
-        if (!isDropBuff) {
+        // Drop buff: move balls to center, then let them drop through the hole
+        if (isDropBuff) {
+          // Center on perpendicular axis
+          switch (belt.dir) {
+            case 0: // +Z
+            case 2: // -Z
+              pos.x = THREE.MathUtils.lerp(pos.x, center.x, centerLerp * 2);
+              break;
+            case 1: // +X
+            case 3: // -X
+              pos.z = THREE.MathUtils.lerp(pos.z, center.z, centerLerp * 2);
+              break;
+          }
+
+          // Move along direction until ball is over the hole, then stop horizontal movement
+          const dx = pos.x - center.x;
+          const dz = pos.z - center.z;
+          const inCenterHole = Math.abs(dx) < TILE_SIZE * 0.2 && Math.abs(dz) < TILE_SIZE * 0.2;
+          
+          if (!inCenterHole) {
+            // Still approaching the hole - move along direction
+            const dirVec = new THREE.Vector3();
+            switch (belt.dir) {
+              case 0: dirVec.set(0, 0, 1); break;
+              case 1: dirVec.set(1, 0, 0); break;
+              case 2: dirVec.set(0, 0, -1); break;
+              case 3: dirVec.set(-1, 0, 0); break;
+            }
+            dirVec.normalize();
+            
+            const dirSign = belt.reversed ? -1 : 1;
+            const moveSpeed = 2.2;
+            ball.velocity.x = dirVec.x * moveSpeed * dirSign;
+            ball.velocity.z = dirVec.z * moveSpeed * dirSign;
+          } else {
+            // Over the hole - stop horizontal movement and let gravity take over
+            ball.velocity.x = 0;
+            ball.velocity.z = 0;
+            ball.velocity.y -= 2; // Extra downward force to ensure drop
+          }
+        } else {
+          // Regular buildings (conveyors, processors, etc.)
           switch (belt.dir) {
             case 0: // +Z
             case 2: // -Z
@@ -949,10 +989,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
               }
               break;
           }
-        }
 
-        // Drop buff doesn't move balls horizontally, only applies buff when falling through
-        if (!isDropBuff) {
           const dirVec = new THREE.Vector3();
           switch (belt.dir) {
             case 0: dirVec.set(0, 0, 1); break;
@@ -962,7 +999,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
           }
           dirVec.normalize();
 
-          // For conveyors, ramps, grinders and polishers, allow flipping the movement direction 180° without rotating the mesh
+          // For conveyors, ramps, grinders and polishers, allow flipping the movement direction 180° without rotating the mesh itself.
           const dirSign =
             (
               (belt.type === BELT_TYPES.CONVEYOR ||
@@ -987,24 +1024,6 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
             scene.remove(ball.mesh);
             state.money += ball.value;
             state.xp += ball.value;
-          }
-        } else if (belt.type === BELT_TYPES.DROP_BUFF && belt.processedBallIds) {
-          // Apply 20% value buff when ball falls through center hole
-          const dx = pos.x - center.x;
-          const dz = pos.z - center.z;
-          const inCenterHole = Math.abs(dx) < TILE_SIZE * 0.2 && Math.abs(dz) < TILE_SIZE * 0.2;
-          
-          // Check if ball is falling downward through the buff
-          const fallingDown = ball.velocity.y < -0.5;
-          
-          if (inCenterHole && fallingDown && !belt.processedBallIds.has(ball.id)) {
-            ball.value *= 1.20; // 20% value buff
-            belt.processedBallIds.add(ball.id);
-          }
-          
-          // Allow re-buffing if ball comes back through
-          if (!inCenterHole && belt.processedBallIds.has(ball.id)) {
-            belt.processedBallIds.delete(ball.id);
           }
         } else if (
           (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) &&
@@ -1040,6 +1059,26 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
           if (!inside && belt.processedBallIds.has(ball.id)) {
             // Allow re-processing if the ball leaves and comes back later
+            belt.processedBallIds.delete(ball.id);
+          }
+        }
+      } else if (!onBelt || (belt && belt.type === BELT_TYPES.DROP_BUFF)) {
+        // Not on any building (or falling through drop buff): apply gravity plus extra horizontal drag
+        ball.velocity.y += gravity * dt;
+        
+        // Apply drop buff bonus when falling through
+        if (belt && belt.type === BELT_TYPES.DROP_BUFF && belt.processedBallIds) {
+          const center = world.tileCenter(belt.x, belt.y, belt.z);
+          const dx = pos.x - center.x;
+          const dz = pos.z - center.z;
+          const inCenterHole = Math.abs(dx) < TILE_SIZE * 0.2 && Math.abs(dz) < TILE_SIZE * 0.2;
+          
+          if (inCenterHole && ball.velocity.y < -0.5 && !belt.processedBallIds.has(ball.id)) {
+            ball.value *= 1.20; // 20% value buff
+            belt.processedBallIds.add(ball.id);
+          }
+          
+          if (!inCenterHole && belt.processedBallIds.has(ball.id)) {
             belt.processedBallIds.delete(ball.id);
           }
         }

@@ -257,7 +257,7 @@ export function setupInventoryUI({
       }
 
       // Special handling for ramps: when aiming at the underside of the plate (face down),
-      // place the ghost in front of the upward part (along ramp forward direction).
+      // always place the building in front of the upward part (along ramp forward direction).
       if (b.type === world.BELT_TYPES.RAMP && worldNormal.y < 0) {
         const forward = new THREE.Vector3();
         switch (b.dir) {
@@ -266,18 +266,11 @@ export function setupInventoryUI({
           case 2: forward.set(0, 0, -1); break;  // -Z
           case 3: forward.set(-1, 0, 0); break;  // -X
         }
-        const center = b.mesh.position.clone();
-        const offset = hit.point.clone().sub(center);
-        const along = offset.dot(forward);
-
-        // For hits on the lower half of the ramp plate, move the target one tile forward
-        if (along < 0) {
-          const dirX = forward.x;
-          const dirZ = forward.z;
-          gx = b.x + dirX;
-          gy = b.y + dirZ;
-          nz = b.z;
-        }
+        const dirX = forward.x;
+        const dirZ = forward.z;
+        gx = b.x + dirX;
+        gy = b.y + dirZ;
+        nz = b.z;
       }
 
       z = nz;
@@ -430,7 +423,7 @@ export function setupInventoryUI({
       }
 
       // Special handling for ramps: when aiming at the underside of the plate (face down),
-      // place the ghost in front of the upward part (along ramp forward direction).
+      // always place the ghost in front of the upward part (along ramp forward direction).
       if (b.type === world.BELT_TYPES.RAMP && worldNormal.y < 0) {
         const forward = new THREE.Vector3();
         switch (b.dir) {
@@ -439,18 +432,11 @@ export function setupInventoryUI({
           case 2: forward.set(0, 0, -1); break;  // -Z
           case 3: forward.set(-1, 0, 0); break;  // -X
         }
-        const center = b.mesh.position.clone();
-        const offset = hit.point.clone().sub(center);
-        const along = offset.dot(forward);
-
-        // For hits on the lower half of the ramp plate, move the target one tile forward
-        if (along < 0) {
-          const dirX = forward.x;
-          const dirZ = forward.z;
-          gx = b.x + dirX;
-          gy = b.y + dirZ;
-          z = b.z;
-        }
+        const dirX = forward.x;
+        const dirZ = forward.z;
+        gx = b.x + dirX;
+        gy = b.y + dirZ;
+        z = b.z;
       }
 
       foundPlacement = true;

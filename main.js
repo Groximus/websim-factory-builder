@@ -184,7 +184,7 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyR':
-      if (currentHoveredBuilding && buildGhostLabel.style.display === 'none') {
+      if (currentHoveredBuilding) {
         // Rotate existing building in place (only meaningful for directional buildings like conveyors/spawners)
         const building = currentHoveredBuilding;
         building.dir = (building.dir + 1) & 3;
@@ -200,14 +200,12 @@ window.addEventListener('keydown', (e) => {
           }
         }
       } else {
+        // No building hovered: rotate the build ghost if in build mode
         ui.rotateGhost();
       }
       break;
     case 'KeyT':
-      if (buildGhostLabel.style.display !== 'none') {
-        // In build mode: toggle ghost direction
-        ui.toggleGhostDirection();
-      } else if (
+      if (
         currentHoveredBuilding &&
         (
           currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR ||
@@ -217,13 +215,16 @@ window.addEventListener('keydown', (e) => {
           currentHoveredBuilding.type === world.BUILDING_TYPES.POLISHER
         )
       ) {
-        // Not in build mode: toggle placed building direction (conveyors, spawners, ramps, grinders, and polishers)
+        // Toggle placed building direction (conveyors, spawners, ramps, grinders, and polishers)
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {
           // Flip only the arrow direction by 180°, without rotating the whole building mesh
           building.arrowMesh.rotation.y = building.reversed ? Math.PI : 0;
         }
+      } else if (buildGhostLabel.style.display !== 'none') {
+        // No building hovered but in build mode: toggle ghost direction
+        ui.toggleGhostDirection();
       }
       break;
     case 'KeyF':

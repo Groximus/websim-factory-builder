@@ -367,8 +367,10 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     let sideWallBoxes = null;
     let roofBox = null;
 
-    // Detection volume for drop buff – smaller inner shaft region
+    // Detection volume and outer wall collision boxes for drop buff
+    // – inner shaft applies the value buff, walls block horizontal passage.
     let detectionBox = null;
+    let wallBoxes = null;
 
     const belt = {
       type,
@@ -380,6 +382,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       sideWallBoxes,
       roofBox,
       detectionBox,
+      wallBoxes,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed,
       // For processors like grinder/polisher, and drop buffs, track which balls have already been processed.
@@ -395,15 +398,67 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       updateProcessorCollision(belt);
     }
 
-    // Configure drop buff detection volume and register in helper list
+    // Configure drop buff detection volume, outer walls and register in helper list
     if (isDropBuff) {
       const pos = mesh.position.clone();
+
+      // Inner shaft detection (buff trigger)
       const innerHalfSize = TILE_SIZE * 0.18;
       const innerHalfHeight = TILE_SIZE * 0.7;
       const detBox = new THREE.Box3();
       detBox.min.set(pos.x - innerHalfSize, pos.y - innerHalfHeight, pos.z - innerHalfSize);
       detBox.max.set(pos.x + innerHalfSize, pos.y + innerHalfHeight, pos.z + innerHalfSize);
       belt.detectionBox = detBox;
+
+      // Outer walls collision: four thin boxes matching the visual walls, open at the top
+      const halfHeight = TILE_SIZE * 0.7;
+      const halfWideZ = TILE_SIZE * 0.36;
+      const halfWideX = TILE_SIZE * 0.45;
+      const wallThickness = TILE_SIZE * 0.09; // ~0.18 full thickness
+
+      const walls = [];
+
+      // Front wall (negative Z)
+      {
+        const cx = pos.x;
+        const cz = pos.z - halfWideZ;
+        const box = new THREE.Box3();
+        box.min.set(cx - halfWideX, pos.y - halfHeight, cz - wallThickness * 0.5);
+        box.max.set(cx + halfWideX, pos.y + halfHeight, cz + wallThickness * 0.5);
+        walls.push(box);
+      }
+
+      // Back wall (positive Z)
+      {
+        const cx = pos.x;
+        const cz = pos.z + halfWideZ;
+        const box = new THREE.Box3();
+        box.min.set(cx - halfWideX, pos.y - halfHeight, cz - wallThickness * 0.5);
+        box.max.set(cx + halfWideX, pos.y + halfHeight, cz + wallThickness * 0.5);
+        walls.push(box);
+      }
+
+      // Left wall (negative X)
+      {
+        const cx = pos.x - halfWideX;
+        const cz = pos.z;
+        const box = new THREE.Box3();
+        box.min.set(cx - wallThickness * 0.5, pos.y - halfHeight, cz - halfWideZ);
+        box.max.set(cx + wallThickness * 0.5, pos.y + halfHeight, cz + halfWideZ);
+        walls.push(box);
+      }
+
+      // Right wall (positive X)
+      {
+        const cx = pos.x + halfWideX;
+        const cz = pos.z;
+        const box = new THREE.Box3();
+        box.min.set(cx - wallThickness * 0.5, pos.y - halfHeight, cz - halfWideZ);
+        box.max.set(cx + wallThickness * 0.5, pos.y + halfHeight, cz + halfWideZ);
+        walls.push(box);
+      }
+
+      belt.wallBoxes = walls;
       objects.dropBuffs.push(belt);
     }
 
@@ -718,9 +773,9 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       let onRamp = null;
 
       for (const belt of objects.belts) {
-        if (belt.type === BELT_TYPES.SMELTER || belt.type === BELT_TYPES.DROPBUFF) continue;
+        if (belt.type === BELT_TYPES.SMELTER) continue;
 
-        // Check if ball overlaps with belt collision box or processor side walls
+        // Check if ball overlaps with belt collision box or processor/drop buff side walls
         const ballBox = new THREE.Box3().setFromCenterAndSize(
           pos,
           new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
@@ -794,6 +849,56 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
                 new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
               );
             }
+          }
+        }
+
+        // Drop buff outer-wall collisions: block horizontal entry, allow falling in from the top.
+        if (
+          belt.type === BELT_TYPES.DROPBUFF &&
+          belt.wallBoxes &&
+          belt.wallBoxes.length > 0
+        ) {
+          for (const wallBox of belt.wallBoxes) {
+            // If ball is clearly coming from above the wall top, let it fall through.
+            const isAboveTop = (pos.y - ball.size) > (wallBox.max.y + 0.02);
+            if (isAboveTop && ball.velocity.y < 0) continue;
+
+            const expandedWallBox = wallBox.clone().expandByScalar(0.02);
+            if (!ballBox.intersectsBox(expandedWallBox)) continue;
+
+            const pushOut = ball.size * 1.1;
+
+            const wallCenter = new THREE.Vector3().addVectors(expandedWallBox.min, expandedWallBox.max).multiplyScalar(0.5);
+            const dx = pos.x - wallCenter.x;
+            const dz = pos.z - wallCenter.z;
+
+            // Decide whether this is a front/back wall (push in Z) or left/right wall (push in X)
+            const widthX = expandedWallBox.max.x - expandedWallBox.min.x;
+            const widthZ = expandedWallBox.max.z - expandedWallBox.min.z;
+
+            if (widthX > widthZ) {
+              // Front/back wall – correct along Z
+              if (dz < 0) {
+                pos.z = expandedWallBox.min.z - pushOut;
+              } else {
+                pos.z = expandedWallBox.max.z + pushOut;
+              }
+              ball.velocity.z = 0;
+            } else {
+              // Left/right wall – correct along X
+              if (dx < 0) {
+                pos.x = expandedWallBox.min.x - pushOut;
+              } else {
+                pos.x = expandedWallBox.max.x + pushOut;
+              }
+              ball.velocity.x = 0;
+            }
+
+            // Rebuild ballBox around the corrected position so later checks use the updated bounds
+            ballBox.setFromCenterAndSize(
+              pos,
+              new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
+            );
           }
         }
 

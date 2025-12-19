@@ -520,7 +520,13 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         break;
     }
 
-    const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4 });
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      metalness: 0.2,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 1.0
+    });
     const mesh = new THREE.Mesh(geo, mat);
     const center = tileCenter(belt.x, belt.y, belt.z);
     mesh.position.copy(center);
@@ -552,6 +558,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       size,
       value: baseValue * valueMultiplier,
       health,
+      // Store the maximum/default health for this material so we can derive visual effects from it.
+      defaultHealth: health,
       material,
       velocity: new THREE.Vector3(),
       alive: true,
@@ -893,6 +901,28 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         ball.alive = false;
         scene.remove(ball.mesh);
         continue;
+      }
+
+      // Update visual shininess and opacity based on current health relative to default material health.
+      if (ball.mesh && ball.mesh.material && typeof ball.defaultHealth === 'number' && ball.defaultHealth > 0) {
+        const mat = ball.mesh.material;
+        const ratio = THREE.MathUtils.clamp(ball.health / ball.defaultHealth, 0, 1);
+
+        // Higher health -> more opaque, lower health -> more transparent
+        const minOpacity = 0.4;
+        const maxOpacity = 1.0;
+        mat.opacity = minOpacity + (maxOpacity - minOpacity) * ratio;
+        mat.transparent = true;
+
+        // Lower health -> shinier (higher metalness, lower roughness)
+        const shininess = 1 - ratio; // 0 at full health, 1 at zero health
+        const baseMetalness = 0.2;
+        const maxExtraMetalness = 0.6;
+        const baseRoughness = 0.8;
+        const maxRoughnessDrop = 0.6;
+
+        mat.metalness = baseMetalness + maxExtraMetalness * shininess;
+        mat.roughness = baseRoughness - maxRoughnessDrop * shininess;
       }
 
       pos.addScaledVector(ball.velocity, dt);

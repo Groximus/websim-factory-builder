@@ -586,6 +586,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     for (let z = 0; z < column.length; z++) {
       const belt = column[z];
       if (!belt) continue;
+      // Drop buff should not act as a support/movement belt – it only detects falls
+      if (belt.type === BELT_TYPES.DROPBUFF) continue;
       const center = tileCenter(belt.x, belt.y, belt.z);
       const verticalDist = Math.abs(worldY - center.y);
       if (verticalDist < bestDist && verticalDist <= maxVerticalInfluence) {
@@ -904,7 +906,10 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
           }
         }
 
-        if (ballBox.intersectsBox(belt.collisionBox)) {
+        if (
+          belt.type !== BELT_TYPES.DROPBUFF &&
+          ballBox.intersectsBox(belt.collisionBox)
+        ) {
           if (belt.type === BELT_TYPES.RAMP) {
             onRamp = belt;
           } else if (belt.type === BELT_TYPES.CONVEYOR) {
@@ -913,7 +918,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
             // Treat grinders/polishers as belts for support/movement logic
             onBelt = belt;
           }
-          break; // Use first collision found
+          break; // Use first non-drop-buff collision found
         }
       }
       
@@ -964,7 +969,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
             pos.z = THREE.MathUtils.lerp(pos.z, center.z, centerLerp);
             break;
         }
-      } else if (onBelt || belt) {
+      } else if (onBelt || (belt && belt.type !== BELT_TYPES.DROPBUFF)) {
         // Regular belt collision handling
         if (onBelt) belt = onBelt;
         

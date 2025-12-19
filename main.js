@@ -198,10 +198,6 @@ window.addEventListener('keydown', (e) => {
           if (world.updateProcessorCollision) {
             world.updateProcessorCollision(building);
           }
-        } else if (building.type === world.BUILDING_TYPES.DROP_BUFF) {
-          if (world.updateDropBuffCollision) {
-            world.updateDropBuffCollision(building);
-          }
         }
       } else {
         // No building hovered: rotate the build ghost if in build mode
@@ -216,8 +212,7 @@ window.addEventListener('keydown', (e) => {
           currentHoveredBuilding.type === world.BUILDING_TYPES.SPAWNER ||
           currentHoveredBuilding.type === world.BUILDING_TYPES.RAMP ||
           currentHoveredBuilding.type === world.BUILDING_TYPES.GRINDER ||
-          currentHoveredBuilding.type === world.BUILDING_TYPES.POLISHER ||
-          currentHoveredBuilding.type === world.BUILDING_TYPES.DROP_BUFF
+          currentHoveredBuilding.type === world.BUILDING_TYPES.POLISHER
         )
       ) {
         // Toggle placed building direction (conveyors, spawners, ramps, grinders, and polishers)
@@ -254,8 +249,8 @@ window.addEventListener('keydown', (e) => {
           ui.addToInventory('grinder', 1);
         } else if (building.type === world.BUILDING_TYPES.POLISHER) {
           ui.addToInventory('polisher', 1);
-        } else if (building.type === world.BUILDING_TYPES.DROP_BUFF) {
-          ui.addToInventory('drop_buff', 1);
+        } else if (building.type === world.BUILDING_TYPES.DROPBUFF) {
+          ui.addToInventory('dropbuff', 1);
         }
         world.removeBelt(building);
         currentHoveredBuilding = null;

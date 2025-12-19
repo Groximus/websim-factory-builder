@@ -544,29 +544,37 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         ) {
           const center = tileCenter(belt.x, belt.y, belt.z);
           for (const wallBox of belt.sideWallBoxes) {
-            if (!ballBox.intersectsBox(wallBox)) continue;
+            // Make the effective wall a bit thicker so collisions happen earlier
+            const expandedWallBox = wallBox.clone().expandByScalar(0.05);
+            if (!ballBox.intersectsBox(expandedWallBox)) continue;
 
-            // Resolve overlap by pushing the ball just outside the wall on the blocked axis
+            const pushOut = ball.size * 1.2;
+
+            // Resolve overlap by pushing the ball just outside the wall on the blocked axis,
+            // and strongly damp/bounce sideways velocity to make the wall feel "hard".
             if (belt.dir === 0 || belt.dir === 2) {
               // Movement is along Z; walls are on left/right in X
               const leftSide = pos.x < center.x;
               if (leftSide) {
                 // Ball is on the left side of the tunnel, keep it left of the wall
-                pos.x = wallBox.min.x - ball.size;
+                pos.x = expandedWallBox.min.x - pushOut;
               } else {
                 // Ball is on the right side
-                pos.x = wallBox.max.x + ball.size;
+                pos.x = expandedWallBox.max.x + pushOut;
               }
-              ball.velocity.x = 0;
+              // Hard collision: reverse and damp sideways velocity, reduce forward speed a bit
+              ball.velocity.x = -ball.velocity.x * 0.3;
+              ball.velocity.z *= 0.6;
             } else {
               // Movement is along X; walls are on top/bottom in Z
               const topSide = pos.z < center.z;
               if (topSide) {
-                pos.z = wallBox.min.z - ball.size;
+                pos.z = expandedWallBox.min.z - pushOut;
               } else {
-                pos.z = wallBox.max.z + ball.size;
+                pos.z = expandedWallBox.max.z + pushOut;
               }
-              ball.velocity.z = 0;
+              ball.velocity.z = -ball.velocity.z * 0.3;
+              ball.velocity.x *= 0.6;
             }
 
             // Rebuild ballBox around the corrected position so later checks use the updated bounds

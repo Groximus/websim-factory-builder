@@ -49,7 +49,8 @@ export function createWorld(scene) {
   const objects = {
     belts: [],
     balls: [],
-    veins: [] // visual meshes for ore veins
+    veins: [], // visual meshes for ore veins
+    particles: [] // transient particle effects (e.g. ball explosions)
   };
 
   let nextBallId = 1;
@@ -125,14 +126,26 @@ export function createWorld(scene) {
     }
   }
 
-// Geometry / materials for belts
-const beltGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
-const beltMat = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.2, roughness: 0.5 });
-const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
-const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
-const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3, roughness: 0.6 });
-const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
-const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
+  // Geometry / materials for belts
+  const beltGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.2, roughness: 0.5 });
+  const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
+  const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
+  const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3, roughness: 0.6 });
+  const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
+  const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
+
+  // Small sphere particles used for explosion effects
+  const particleGeo = new THREE.SphereGeometry(TILE_SIZE * 0.08, 8, 8);
+  const particleMat = new THREE.MeshStandardMaterial({
+    color: 0xffa033,
+    emissive: 0xff5500,
+    emissiveIntensity: 0.8,
+    metalness: 0.1,
+    roughness: 0.5,
+    transparent: true,
+    opacity: 0.95
+  });
 
  // Taller block geometry for grinder / polisher (visual only, collision stays like a belt)
  // Height is now taller than their depth to create a higher tunnel.
@@ -560,6 +573,36 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     }
   }
 
+  // Spawn a short-lived orange particle explosion at the given position
+  function spawnBallExplosion(position) {
+    const count = 18;
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(particleGeo, particleMat.clone());
+      mesh.position.copy(position);
+
+      // Random outward direction
+      const dir = new THREE.Vector3(
+        (Math.random() - 0.5),
+        Math.random() * 0.8 + 0.2,
+        (Math.random() - 0.5)
+      ).normalize();
+
+      const speed = 4 + Math.random() * 3;
+      const velocity = dir.multiplyScalar(speed);
+
+      // Lifetime in seconds
+      const maxLife = 0.4 + Math.random() * 0.2;
+
+      scene.add(mesh);
+      objects.particles.push({
+        mesh,
+        velocity,
+        life: 0,
+        maxLife
+      });
+    }
+  }
+
   function updateBalls(dt) {
     const gravity = -9.8;
     const floorY = 0.08;
@@ -845,6 +888,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
       // Destroy balls whose size or health has reached zero or below
       if (ball.size <= 0 || ball.health <= 0) {
+        // Trigger an orange particle explosion specifically for this death condition
+        spawnBallExplosion(pos.clone());
         ball.alive = false;
         scene.remove(ball.mesh);
         continue;
@@ -920,6 +965,28 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     // 3) cleanup
     for (let i = objects.balls.length - 1; i >= 0; i--) {
       if (!objects.balls[i].alive) objects.balls.splice(i, 1);
+    }
+
+    // 4) update particle explosions
+    for (let i = objects.particles.length - 1; i >= 0; i--) {
+      const p = objects.particles[i];
+      p.life += dt;
+      const t = p.life / p.maxLife;
+
+      if (p.life >= p.maxLife) {
+        scene.remove(p.mesh);
+        objects.particles.splice(i, 1);
+        continue;
+      }
+
+      // Move outward
+      p.mesh.position.addScaledVector(p.velocity, dt);
+
+      // Ease-out opacity and scale
+      const fade = 1 - t;
+      const scale = 1 + t * 1.2;
+      p.mesh.scale.set(scale, scale, scale);
+      p.mesh.material.opacity = 0.95 * fade;
     }
   }
 

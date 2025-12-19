@@ -246,6 +246,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       const pos = tileCenter(x, y, z);
       mesh.position.copy(pos);
       mesh.rotation.order = 'YXZ';
+      // Apply initial rotation so R-key rotation works like other buildings
+      mesh.rotation.y = (dir * Math.PI) / 2;
 
       // Front/back wide walls
       const wallFront = new THREE.Mesh(dropBuffWallGeoWide, dropBuffMat);

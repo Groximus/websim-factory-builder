@@ -775,7 +775,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         const dirSign =
           (belt.type === BELT_TYPES.RAMP && belt.reversed) ? -1 : 1;
         
-        const moveSpeed = 2.2;
+        // Slightly increase horizontal speed on ramps so balls move further forward
+        const moveSpeed = 2.5;
         ball.velocity.x = dirVec.x * moveSpeed * dirSign;
         ball.velocity.z = dirVec.z * moveSpeed * dirSign;
         

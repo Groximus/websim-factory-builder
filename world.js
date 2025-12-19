@@ -524,7 +524,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       color,
       metalness: 0.2,
       roughness: 0.4,
-      transparent: true,
+      transparent: false,
       opacity: 1.0
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -558,14 +558,18 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       size,
       value: baseValue * valueMultiplier,
       health,
-      // Store the maximum/default health for this material so we can derive visual effects from it.
-      defaultHealth: health,
+      // Store the default health for this material so shininess can be based on health ratio
+      baseHealth: health,
       material,
       velocity: new THREE.Vector3(),
       alive: true,
       // Time spent not on a conveyor (seconds); used to kill idle balls.
       offConveyorTime: 0
     };
+
+    // Initialize visual shininess based on starting health
+    updateBallMaterial(ball);
+
     objects.balls.push(ball);
   }
 
@@ -609,6 +613,28 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         maxLife
       });
     }
+  }
+
+  // Update a ball's material shininess based on current health vs its default (baseHealth)
+  function updateBallMaterial(ball) {
+    if (!ball.mesh || !ball.mesh.material) return;
+
+    const mat = ball.mesh.material;
+    const baseHealth = ball.baseHealth || 1;
+    const ratio = THREE.MathUtils.clamp(ball.health / baseHealth, 0, 1);
+
+    // Higher health -> more matte, lower health -> more shiny
+    // Keep fully opaque, non-transparent
+    mat.transparent = false;
+    mat.opacity = 1.0;
+
+    // Metalness goes up as health drops
+    mat.metalness = 0.1 + (1 - ratio) * 0.7; // 0.1 (healthy) -> 0.8 (low health)
+
+    // Roughness goes down as health drops
+    mat.roughness = 0.85 * ratio + 0.15 * (1 - ratio); // ~0.85 (healthy) -> ~0.15 (low health)
+
+    mat.needsUpdate = true;
   }
 
   function updateBalls(dt) {
@@ -869,6 +895,9 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
               ball.health = ball.health - 4;
               ball.value *= 1.25;
             }
+
+            // Whenever grinder/polisher changes the ball, refresh its shininess
+            updateBallMaterial(ball);
             belt.processedBallIds.add(ball.id);
           }
 
@@ -901,28 +930,6 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         ball.alive = false;
         scene.remove(ball.mesh);
         continue;
-      }
-
-      // Update visual shininess and opacity based on current health relative to default material health.
-      if (ball.mesh && ball.mesh.material && typeof ball.defaultHealth === 'number' && ball.defaultHealth > 0) {
-        const mat = ball.mesh.material;
-        const ratio = THREE.MathUtils.clamp(ball.health / ball.defaultHealth, 0, 1);
-
-        // Higher health -> more opaque, lower health -> more transparent
-        const minOpacity = 0.4;
-        const maxOpacity = 1.0;
-        mat.opacity = minOpacity + (maxOpacity - minOpacity) * ratio;
-        mat.transparent = true;
-
-        // Lower health -> shinier (higher metalness, lower roughness)
-        const shininess = 1 - ratio; // 0 at full health, 1 at zero health
-        const baseMetalness = 0.2;
-        const maxExtraMetalness = 0.6;
-        const baseRoughness = 0.8;
-        const maxRoughnessDrop = 0.6;
-
-        mat.metalness = baseMetalness + maxExtraMetalness * shininess;
-        mat.roughness = baseRoughness - maxRoughnessDrop * shininess;
       }
 
       pos.addScaledVector(ball.velocity, dt);

@@ -309,24 +309,16 @@ export function createWorld(scene) {
     const veinCell = veinGrid[vx] && veinGrid[vx][vy];
     const tileVein = veinCell ? veinCell.type : null;
 
+    // 100% chance to spawn the vein's special material when on a vein tile
     if (tileVein === 'iron') {
-      // 50% chance to spawn iron instead of rock
-      if (Math.random() < 0.5) {
-        material = 'Iron';
-        valueMultiplier = 1.2; // +20%
-      }
+      material = 'Iron';
+      valueMultiplier = 1.2; // +20%
     } else if (tileVein === 'copper') {
-      // 30% chance to spawn copper instead of rock
-      if (Math.random() < 0.3) {
-        material = 'Copper';
-        valueMultiplier = 1.5; // +50%
-      }
+      material = 'Copper';
+      valueMultiplier = 1.5; // +50%
     } else if (tileVein === 'gold') {
-      // 15% chance to spawn gold instead of rock
-      if (Math.random() < 0.15) {
-        material = 'Gold';
-        valueMultiplier = 2.0; // +100%
-      }
+      material = 'Gold';
+      valueMultiplier = 2.0; // +100%
     }
 
     // Color by material
@@ -355,11 +347,29 @@ export function createWorld(scene) {
     scene.add(mesh);
 
     const baseValue = 1;
+    // Health per material:
+    // Rock 10, Copper 15, Iron 40, Gold 20
+    let health;
+    switch (material) {
+      case 'Iron':
+        health = 40;
+        break;
+      case 'Copper':
+        health = 15;
+        break;
+      case 'Gold':
+        health = 20;
+        break;
+      default:
+        health = 10; // Rock
+        break;
+    }
+
     const ball = {
       mesh,
       size,
       value: baseValue * valueMultiplier,
-      health: 5 + Math.random() * 5,
+      health,
       material,
       velocity: new THREE.Vector3(),
       alive: true,

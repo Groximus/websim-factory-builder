@@ -435,10 +435,11 @@ export function createWorld(scene) {
         belt = onRamp;
         const center = tileCenter(belt.x, belt.y, belt.z);
         
-        // Push ball up along ramp
+        // Move ball along ramp slope; reversed ramps push downward
         const targetY = center.y + TILE_SIZE * 0.7;
         pos.y = Math.max(pos.y, center.y);
-        ball.velocity.y = 3.5; // upward velocity
+        const verticalSign = belt.reversed ? -1 : 1;
+        ball.velocity.y = 3.5 * verticalSign;
         
         // Move along ramp direction (supports reversed ramps)
         const dirVec = new THREE.Vector3();

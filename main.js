@@ -204,6 +204,13 @@ window.addEventListener('keydown', (e) => {
             world.updateProcessorCollision(building);
           }
         }
+
+        // Keep drop buff detection and walls aligned with the new rotation
+        if (building.type === world.BUILDING_TYPES.DROPBUFF) {
+          if (world.updateDropBuffCollision) {
+            world.updateDropBuffCollision(building);
+          }
+        }
       }
       break;
     case 'KeyT':
@@ -211,7 +218,7 @@ window.addEventListener('keydown', (e) => {
         // In build mode: change ghost direction, ignore aimed buildings
         ui.toggleGhostDirection();
       } else if (currentHoveredBuilding) {
-        // Toggle placed building direction for any building type
+        // Toggle placed building direction for any building; only those with arrows visibly change
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {

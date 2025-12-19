@@ -402,65 +402,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
     // Configure drop buff detection volume, outer walls and register in helper list
     if (isDropBuff) {
-      const pos = mesh.position.clone();
-
-      // Inner shaft detection (buff trigger)
-      const innerHalfSize = TILE_SIZE * 0.18;
-      const innerHalfHeight = TILE_SIZE * 0.7;
-      const detBox = new THREE.Box3();
-      detBox.min.set(pos.x - innerHalfSize, pos.y - innerHalfHeight, pos.z - innerHalfSize);
-      detBox.max.set(pos.x + innerHalfSize, pos.y + innerHalfHeight, pos.z + innerHalfSize);
-      belt.detectionBox = detBox;
-
-      // Outer walls collision: four thin boxes matching the visual walls, open at the top
-      const halfHeight = TILE_SIZE * 0.7;
-      const halfWideZ = TILE_SIZE * 0.36;
-      const halfWideX = TILE_SIZE * 0.45;
-      const wallThickness = TILE_SIZE * 0.09; // ~0.18 full thickness
-
-      const walls = [];
-
-      // Front wall (negative Z)
-      {
-        const cx = pos.x;
-        const cz = pos.z - halfWideZ;
-        const box = new THREE.Box3();
-        box.min.set(cx - halfWideX, pos.y - halfHeight, cz - wallThickness * 0.5);
-        box.max.set(cx + halfWideX, pos.y + halfHeight, cz + wallThickness * 0.5);
-        walls.push(box);
-      }
-
-      // Back wall (positive Z)
-      {
-        const cx = pos.x;
-        const cz = pos.z + halfWideZ;
-        const box = new THREE.Box3();
-        box.min.set(cx - halfWideX, pos.y - halfHeight, cz - wallThickness * 0.5);
-        box.max.set(cx + halfWideX, pos.y + halfHeight, cz + wallThickness * 0.5);
-        walls.push(box);
-      }
-
-      // Left wall (negative X)
-      {
-        const cx = pos.x - halfWideX;
-        const cz = pos.z;
-        const box = new THREE.Box3();
-        box.min.set(cx - wallThickness * 0.5, pos.y - halfHeight, cz - halfWideZ);
-        box.max.set(cx + wallThickness * 0.5, pos.y + halfHeight, cz + halfWideZ);
-        walls.push(box);
-      }
-
-      // Right wall (positive X)
-      {
-        const cx = pos.x + halfWideX;
-        const cz = pos.z;
-        const box = new THREE.Box3();
-        box.min.set(cx - wallThickness * 0.5, pos.y - halfHeight, cz - halfWideZ);
-        box.max.set(cx + wallThickness * 0.5, pos.y + halfHeight, cz + halfWideZ);
-        walls.push(box);
-      }
-
-      belt.wallBoxes = walls;
+      updateDropBuffCollision(belt);
       objects.dropBuffs.push(belt);
     }
 
@@ -1349,7 +1291,9 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     tileCenter,
     getTopBeltAt,
     // Expose so rotations after placement can keep walls/roof collision aligned.
-    updateProcessorCollision
+    updateProcessorCollision,
+    // Expose so drop buff detection/wall collision can be kept aligned after rotations.
+    updateDropBuffCollision
   };
 }
 

@@ -499,6 +499,113 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     belt.roofBox = roofBox;
   }
 
+  /**
+   * Configure the drop buff's inner detection shaft (where balls get the value buff)
+   * and its solid outer walls that block horizontal passage.
+   */
+  function updateDropBuffCollision(belt) {
+    if (belt.type !== BELT_TYPES.DROPBUFF) return;
+
+    const pos = tileCenter(belt.x, belt.y, belt.z);
+
+    // Vertical detection shaft in the center – where balls get buffed on the way down.
+    const columnHalfHeight = TILE_SIZE * 0.7;
+    const innerHalfSize = TILE_SIZE * 0.25;
+
+    const detectionBox = new THREE.Box3();
+    detectionBox.min.set(
+      pos.x - innerHalfSize,
+      pos.y - columnHalfHeight,
+      pos.z - innerHalfSize
+    );
+    detectionBox.max.set(
+      pos.x + innerHalfSize,
+      pos.y + columnHalfHeight,
+      pos.z + innerHalfSize
+    );
+
+    // Four outer wall boxes roughly matching the visual walls.
+    const wallBoxes = [];
+
+    const wallHalfHeight = (TILE_SIZE * 1.4) / 2;
+    const fullSpan = TILE_SIZE * 0.9;
+    const halfSpan = fullSpan / 2;
+    const wideHalfDepth = (TILE_SIZE * 0.18) / 2;
+    const narrowHalfWidth = (TILE_SIZE * 0.18) / 2;
+    const innerGapHalf = TILE_SIZE * 0.27; // matches ~0.54 inner opening
+
+    // Front/back wide walls – long in X, thin in Z
+    {
+      // Front (negative Z)
+      const frontBox = new THREE.Box3();
+      const centerZ = pos.z - (innerGapHalf + wideHalfDepth);
+      frontBox.min.set(
+        pos.x - halfSpan,
+        pos.y - wallHalfHeight,
+        centerZ - wideHalfDepth
+      );
+      frontBox.max.set(
+        pos.x + halfSpan,
+        pos.y + wallHalfHeight,
+        centerZ + wideHalfDepth
+      );
+      wallBoxes.push(frontBox);
+
+      // Back (positive Z)
+      const backBox = new THREE.Box3();
+      const backCenterZ = pos.z + (innerGapHalf + wideHalfDepth);
+      backBox.min.set(
+        pos.x - halfSpan,
+        pos.y - wallHalfHeight,
+        backCenterZ - wideHalfDepth
+      );
+      backBox.max.set(
+        pos.x + halfSpan,
+        pos.y + wallHalfHeight,
+        backCenterZ + wideHalfDepth
+      );
+      wallBoxes.push(backBox);
+    }
+
+    // Left/right narrow walls – long in Z, thin in X
+    {
+      const halfDepth = innerGapHalf; // same as inner gap half to span the opening
+
+      // Left (negative X)
+      const leftBox = new THREE.Box3();
+      const centerX = pos.x - (innerGapHalf + narrowHalfWidth);
+      leftBox.min.set(
+        centerX - narrowHalfWidth,
+        pos.y - wallHalfHeight,
+        pos.z - halfDepth
+      );
+      leftBox.max.set(
+        centerX + narrowHalfWidth,
+        pos.y + wallHalfHeight,
+        pos.z + halfDepth
+      );
+      wallBoxes.push(leftBox);
+
+      // Right (positive X)
+      const rightBox = new THREE.Box3();
+      const rightCenterX = pos.x + (innerGapHalf + narrowHalfWidth);
+      rightBox.min.set(
+        rightCenterX - narrowHalfWidth,
+        pos.y - wallHalfHeight,
+        pos.z - halfDepth
+      );
+      rightBox.max.set(
+        rightCenterX + narrowHalfWidth,
+        pos.y + wallHalfHeight,
+        pos.z + halfDepth
+      );
+      wallBoxes.push(rightBox);
+    }
+
+    belt.detectionBox = detectionBox;
+    belt.wallBoxes = wallBoxes;
+  }
+
   function worldToGrid(pos) {
     const gx = Math.floor(pos.x / TILE_SIZE + GRID_W / 2);
     const gy = Math.floor(pos.z / TILE_SIZE + GRID_H / 2);

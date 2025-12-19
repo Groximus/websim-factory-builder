@@ -440,7 +440,7 @@ export function createWorld(scene) {
         pos.y = Math.max(pos.y, center.y);
         ball.velocity.y = 3.5; // upward velocity
         
-        // Move forward along ramp direction
+        // Move along ramp direction (supports reversed ramps)
         const dirVec = new THREE.Vector3();
         switch (belt.dir) {
           case 0: dirVec.set(0, 0, 1); break;
@@ -449,10 +449,13 @@ export function createWorld(scene) {
           case 3: dirVec.set(-1, 0, 0); break;
         }
         dirVec.normalize();
+
+        const dirSign =
+          (belt.type === BELT_TYPES.RAMP && belt.reversed) ? -1 : 1;
         
         const moveSpeed = 2.2;
-        ball.velocity.x = dirVec.x * moveSpeed;
-        ball.velocity.z = dirVec.z * moveSpeed;
+        ball.velocity.x = dirVec.x * moveSpeed * dirSign;
+        ball.velocity.z = dirVec.z * moveSpeed * dirSign;
         
         ball.offConveyorTime = 0;
         

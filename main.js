@@ -201,8 +201,12 @@ window.addEventListener('keydown', (e) => {
       if (buildGhostLabel.style.display !== 'none') {
         // In build mode: toggle ghost direction
         ui.toggleGhostDirection();
-      } else if (currentHoveredBuilding && currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR) {
-        // Not in build mode: toggle placed building direction
+      } else if (
+        currentHoveredBuilding &&
+        (currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR ||
+         currentHoveredBuilding.type === world.BUILDING_TYPES.RAMP)
+      ) {
+        // Not in build mode: toggle placed building direction (conveyors and ramps)
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {

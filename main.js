@@ -249,6 +249,8 @@ window.addEventListener('keydown', (e) => {
           ui.addToInventory('grinder', 1);
         } else if (building.type === world.BUILDING_TYPES.POLISHER) {
           ui.addToInventory('polisher', 1);
+        } else if (building.type === world.BUILDING_TYPES.DROP_BUFF) {
+          ui.addToInventory('drop_buff', 1);
         }
         world.removeBelt(building);
         currentHoveredBuilding = null;

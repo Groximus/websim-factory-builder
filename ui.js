@@ -9,7 +9,8 @@ const ITEM_TYPES = {
   SMELTER: 'smelter',
   RAMP: 'ramp',
   GRINDER: 'grinder',
-  POLISHER: 'polisher'
+  POLISHER: 'polisher',
+  DROP_BUFF: 'drop_buff'
 };
 
 const typeLabels = {
@@ -18,7 +19,8 @@ const typeLabels = {
   [ITEM_TYPES.SMELTER]: 'Smelter',
   [ITEM_TYPES.RAMP]: 'Ramp',
   [ITEM_TYPES.GRINDER]: 'Grinder',
-  [ITEM_TYPES.POLISHER]: 'Polisher'
+  [ITEM_TYPES.POLISHER]: 'Polisher',
+  [ITEM_TYPES.DROP_BUFF]: 'Drop Buff'
 };
 
 const typeColors = {
@@ -27,7 +29,8 @@ const typeColors = {
   [ITEM_TYPES.SMELTER]: '#ff7a5a',
   [ITEM_TYPES.RAMP]: '#66cc88',
   [ITEM_TYPES.GRINDER]: '#cc66ff',
-  [ITEM_TYPES.POLISHER]: '#ffaa33'
+  [ITEM_TYPES.POLISHER]: '#ffaa33',
+  [ITEM_TYPES.DROP_BUFF]: '#33d1ff'
 };
 
 export function setupInventoryUI({
@@ -51,7 +54,8 @@ export function setupInventoryUI({
     { type: ITEM_TYPES.SMELTER, count: 2 },
     { type: ITEM_TYPES.RAMP, count: 2 },
     { type: ITEM_TYPES.GRINDER, count: 2 },
-    { type: ITEM_TYPES.POLISHER, count: 2 }
+    { type: ITEM_TYPES.POLISHER, count: 2 },
+    { type: ITEM_TYPES.DROP_BUFF, count: 2 }
   ];
 
   // Current "building placement" mode (for placing any building type from inventory).
@@ -112,6 +116,7 @@ export function setupInventoryUI({
             item.type === ITEM_TYPES.RAMP ? 'Lifts balls up' :
             item.type === ITEM_TYPES.GRINDER ? 'Shrink +25% value' :
             item.type === ITEM_TYPES.POLISHER ? '-4 HP +25% value' :
+            item.type === ITEM_TYPES.DROP_BUFF ? 'Drop thru +20% value' :
             'Converts to $'
           }</span>
         </div>
@@ -192,7 +197,8 @@ export function setupInventoryUI({
       buildMode.type !== ITEM_TYPES.SPAWNER &&
       buildMode.type !== ITEM_TYPES.RAMP &&
       buildMode.type !== ITEM_TYPES.GRINDER &&
-      buildMode.type !== ITEM_TYPES.POLISHER
+      buildMode.type !== ITEM_TYPES.POLISHER &&
+      buildMode.type !== ITEM_TYPES.DROP_BUFF
     ) return;
     buildMode.reversed = !buildMode.reversed;
     if (buildMode.arrowMesh) {
@@ -321,6 +327,7 @@ export function setupInventoryUI({
                  : buildMode.type === ITEM_TYPES.RAMP ? world.BELT_TYPES.RAMP
                  : buildMode.type === ITEM_TYPES.GRINDER ? world.BELT_TYPES.GRINDER
                  : buildMode.type === ITEM_TYPES.POLISHER ? world.BELT_TYPES.POLISHER
+                 : buildMode.type === ITEM_TYPES.DROP_BUFF ? world.BELT_TYPES.DROP_BUFF
                  : world.BELT_TYPES.SMELTER;
 
     if (!world.canPlace(type, gx, gy, z)) return;
@@ -496,6 +503,7 @@ export function setupInventoryUI({
                       : buildMode.type === ITEM_TYPES.RAMP ? world.BELT_TYPES.RAMP
                       : buildMode.type === ITEM_TYPES.GRINDER ? world.BELT_TYPES.GRINDER
                       : buildMode.type === ITEM_TYPES.POLISHER ? world.BELT_TYPES.POLISHER
+                      : buildMode.type === ITEM_TYPES.DROP_BUFF ? world.BELT_TYPES.DROP_BUFF
                       : world.BELT_TYPES.SMELTER;
 
     const can = world.canPlace(beltType, gx, gy, z);

@@ -15,7 +15,8 @@ const BELT_TYPES = {
   SMELTER: 'smelter',
   RAMP: 'ramp',
   GRINDER: 'grinder',
-  POLISHER: 'polisher'
+  POLISHER: 'polisher',
+  DROP_BUFF: 'drop_buff'
 };
 
 // Alias used everywhere to refer to placeable buildings
@@ -134,6 +135,7 @@ export function createWorld(scene) {
   const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3, roughness: 0.6 });
   const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
   const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
+  const dropBuffMat = new THREE.MeshStandardMaterial({ color: 0x33d1ff, metalness: 0.4, roughness: 0.4 });
 
   // Small sphere particles used for explosion effects
   const particleGeo = new THREE.SphereGeometry(TILE_SIZE * 0.08, 8, 8);
@@ -156,6 +158,13 @@ const processorWallGeo = new THREE.BoxGeometry(TILE_SIZE * 0.05, TILE_SIZE * 1.1
 
 // Ramp geometry - angled box
 const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
+
+  // Drop buff walls: four slim pillars forming a square frame with a central hole
+  const dropWallWidth = TILE_SIZE * 0.2;
+  const dropWallLength = TILE_SIZE * 0.9;
+  const dropWallHeight = TILE_SIZE * 1.1;
+  const dropWallGeo = new THREE.BoxGeometry(dropWallWidth, dropWallHeight, dropWallLength);
+  const dropHoleRadius = TILE_SIZE * 0.25;
 
   // Pointed arrow to show belt/spawner direction
   const arrowBaseGeo = new THREE.BoxGeometry(TILE_SIZE * 0.18, 0.03, TILE_SIZE * 0.4);
@@ -209,6 +218,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     if (type === BELT_TYPES.RAMP) return rampMat;
     if (type === BELT_TYPES.GRINDER) return grinderMat;
     if (type === BELT_TYPES.POLISHER) return polisherMat;
+    if (type === BELT_TYPES.DROP_BUFF) return dropBuffMat;
     return beltMat;
   }
 
@@ -228,21 +238,74 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
     const isRamp = type === BELT_TYPES.RAMP;
     const isProcessor = type === BELT_TYPES.GRINDER || type === BELT_TYPES.POLISHER;
-    const geo = isRamp ? rampGeo : (isProcessor ? processorGeo : beltGeo);
-    const mesh = new THREE.Mesh(geo, beltMaterialForType(type));
+    const isDropBuff = type === BELT_TYPES.DROP_BUFF;
+
     const pos = tileCenter(x, y, z);
-    mesh.position.copy(pos);
-    mesh.rotation.order = 'YXZ'; // Y rotation applied first (around world axis), then X
-    mesh.rotation.y = (dir * Math.PI) / 2;
-    
-    // Ramps are angled upward
-    if (isRamp) {
-      mesh.rotation.x = -Math.PI / 4; // 45 degree angle
-      mesh.position.y += TILE_SIZE * 0.35; // lift up to bridge the height
+
+    let mesh;
+    let wallBoxes = null;
+
+    if (isDropBuff) {
+      // Create a group with four vertical walls forming a frame and a hole in the center
+      const group = new THREE.Group();
+      group.position.copy(pos);
+
+      const wallMat = dropBuffMat;
+
+      const wallFront = new THREE.Mesh(dropWallGeo, wallMat);
+      const wallBack = new THREE.Mesh(dropWallGeo, wallMat);
+      const wallLeft = new THREE.Mesh(dropWallGeo, wallMat);
+      const wallRight = new THREE.Mesh(dropWallGeo, wallMat);
+
+      const halfSpan = TILE_SIZE * 0.45 - dropWallWidth * 0.5;
+      const halfHeight = dropWallHeight * 0.5;
+
+      wallFront.position.set(0, halfHeight, -halfSpan);
+      wallBack.position.set(0, halfHeight, halfSpan);
+
+      // Rotate left/right walls to align along X instead of Z
+      wallLeft.rotation.y = Math.PI / 2;
+      wallRight.rotation.y = Math.PI / 2;
+      wallLeft.position.set(-halfSpan, halfHeight, 0);
+      wallRight.position.set(halfSpan, halfHeight, 0);
+
+      for (const w of [wallFront, wallBack, wallLeft, wallRight]) {
+        w.castShadow = true;
+        w.receiveShadow = true;
+        group.add(w);
+      }
+
+      mesh = group;
+
+      // Collision boxes for each wall
+      wallBoxes = [];
+
+      const makeBoxFromMesh = (m) => {
+        const box = new THREE.Box3();
+        box.setFromObject(m);
+        return box;
+      };
+
+      wallBoxes.push(makeBoxFromMesh(wallFront));
+      wallBoxes.push(makeBoxFromMesh(wallBack));
+      wallBoxes.push(makeBoxFromMesh(wallLeft));
+      wallBoxes.push(makeBoxFromMesh(wallRight));
+    } else {
+      const geo = isRamp ? rampGeo : (isProcessor ? processorGeo : beltGeo);
+      mesh = new THREE.Mesh(geo, beltMaterialForType(type));
+      mesh.position.copy(pos);
+      mesh.rotation.order = 'YXZ'; // Y rotation applied first (around world axis), then X
+      mesh.rotation.y = (dir * Math.PI) / 2;
+
+      // Ramps are angled upward
+      if (isRamp) {
+        mesh.rotation.x = -Math.PI / 4; // 45 degree angle
+        mesh.position.y += TILE_SIZE * 0.35; // lift up to bridge the height
+      }
+
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
     }
-    
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
 
     // Visual side walls and roof for grinder / polisher so balls pass through a closed tunnel.
     // These are visual only; collision is handled via sideWallBoxes and roofBox on the belt.
@@ -299,7 +362,11 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     const halfSize = TILE_SIZE * 0.9 / 2;
     const boxHeight = 0.08;
 
-    if (isRamp) {
+    if (isDropBuff) {
+      // Drop buff uses individual wallBoxes instead of a single solid collision box
+      collisionBox.min.set(0, 0, 0);
+      collisionBox.max.set(0, 0, 0);
+    } else if (isRamp) {
       // For ramps, create a rotated collision box
       // The ramp is angled at 45 degrees, so we need a larger vertical extent
       const rampHalfHeight = TILE_SIZE * 0.5;
@@ -331,8 +398,10 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       roofBox,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed,
-      // For processors like grinder/polisher, track which balls have already been processed.
-      processedBallIds: (type === BELT_TYPES.GRINDER || type === BELT_TYPES.POLISHER) ? new Set() : null,
+      // For processors like grinder/polisher, and drop buffs, track which balls have already been processed.
+      processedBallIds: (type === BELT_TYPES.GRINDER || type === BELT_TYPES.POLISHER || type === BELT_TYPES.DROP_BUFF) ? new Set() : null,
+      // For drop buff, wall boxes represent the solid frame pieces
+      wallBoxes,
       spawnTimer: Math.random() * 1.5 + 0.5
     };
     grid[x][y][z] = belt;
@@ -662,6 +731,73 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
           pos,
           new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
         );
+
+        // Special handling for Drop Buff: walls plus vertical "drop through" buff
+        if (belt.type === BELT_TYPES.DROP_BUFF) {
+          const center = tileCenter(belt.x, belt.y, belt.z);
+
+          // Collide against each wall segment
+          if (belt.wallBoxes) {
+            for (const wallBox of belt.wallBoxes) {
+              const expanded = wallBox.clone().expandByScalar(0.03);
+              if (!ballBox.intersectsBox(expanded)) continue;
+
+              const dx = pos.x - center.x;
+              const dz = pos.z - center.z;
+
+              if (Math.abs(dx) > Math.abs(dz)) {
+                // Push in X
+                if (dx < 0) {
+                  pos.x = expanded.min.x - ball.size * 1.05;
+                } else {
+                  pos.x = expanded.max.x + ball.size * 1.05;
+                }
+                ball.velocity.x = -ball.velocity.x * 0.3;
+              } else {
+                // Push in Z
+                if (dz < 0) {
+                  pos.z = expanded.min.z - ball.size * 1.05;
+                } else {
+                  pos.z = expanded.max.z + ball.size * 1.05;
+                }
+                ball.velocity.z = -ball.velocity.z * 0.3;
+              }
+
+              ballBox.setFromCenterAndSize(
+                pos,
+                new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
+              );
+            }
+          }
+
+          // Apply value buff when a ball drops through the central opening
+          const dxHole = pos.x - center.x;
+          const dzHole = pos.z - center.z;
+          const distSq = dxHole * dxHole + dzHole * dzHole;
+          const insideHole = distSq <= dropHoleRadius * dropHoleRadius;
+
+          if (
+            insideHole &&
+            ball.velocity.y < 0 &&
+            pos.y < center.y &&
+            belt.processedBallIds &&
+            !belt.processedBallIds.has(ball.id)
+          ) {
+            ball.value *= 1.2;
+            belt.processedBallIds.add(ball.id);
+          }
+
+          // Allow ball to be buffed again if it leaves the hole region
+          if (
+            belt.processedBallIds &&
+            belt.processedBallIds.has(ball.id) &&
+            (!insideHole || pos.y > center.y + TILE_SIZE * 0.4)
+          ) {
+            belt.processedBallIds.delete(ball.id);
+          }
+
+          continue;
+        }
 
         // Processor side-wall and roof collisions: prevent balls from passing through the solid tunnel.
         if (

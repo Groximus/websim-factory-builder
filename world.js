@@ -613,15 +613,17 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
             }
           }
 
-          // Roof
+          // Roof – push balls out above the tunnel so they cannot enter from the top
           if (belt.roofBox) {
-            const expandedRoofBox = belt.roofBox.clone().expandByScalar(0.05);
+            const expandedRoofBox = belt.roofBox.clone().expandByScalar(0.1);
             if (ballBox.intersectsBox(expandedRoofBox)) {
               const pushOut = ball.size * 1.2;
-              // Clamp ball just below the roof and bounce downward
-              pos.y = expandedRoofBox.min.y - pushOut;
-              if (ball.velocity.y > 0) {
-                ball.velocity.y = -ball.velocity.y * 0.3;
+              // Move ball above the roof and bounce it upward slightly so it stays out
+              pos.y = expandedRoofBox.max.y + pushOut;
+              if (ball.velocity.y < 0) {
+                ball.velocity.y = -ball.velocity.y * 0.5;
+              } else {
+                ball.velocity.y *= 0.5;
               }
               ballBox.setFromCenterAndSize(
                 pos,
@@ -774,7 +776,11 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
           const dz = pos.z - center.z;
           const inside = Math.abs(dx) < TILE_SIZE * 0.35 && Math.abs(dz) < TILE_SIZE * 0.35;
 
-          if (inside && !belt.processedBallIds.has(ball.id)) {
+          // Only apply effects when the ball is on the bottom plate level, not when coming from above
+          const plateY = center.y + 0.15;
+          const onPlate = Math.abs(pos.y - plateY) < 0.12;
+
+          if (inside && onPlate && !belt.processedBallIds.has(ball.id)) {
             if (belt.type === BELT_TYPES.GRINDER) {
               // Reduce size by 0.10 and increase value by +25%
               ball.size = Math.max(0.05, ball.size - 0.10);

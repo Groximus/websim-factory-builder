@@ -232,7 +232,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     mesh.receiveShadow = true;
 
     // Visual side walls for grinder / polisher so balls look like they pass through a tunnel.
-    // These are visual only; collision is handled via sideWallBoxes on the belt.
+    // These meshes will also be used to build collision boxes each frame.
+    let wallMeshes = null;
     if (isProcessor) {
       const wallMat = type === BELT_TYPES.GRINDER ? grinderMat : polisherMat;
 
@@ -249,6 +250,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
       mesh.add(wallLeft);
       mesh.add(wallRight);
+
+      wallMeshes = [wallLeft, wallRight];
     }
 
     let arrowMesh = null;
@@ -287,75 +290,6 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       collisionBox.max.set(pos.x + halfSize, pos.y + boxHeight, pos.z + halfSize);
     }
 
-    // Side wall collision boxes for grinders/polishers: two walls on the sides, open on entry/exit.
-    let sideWallBoxes = null;
-    if (isProcessor) {
-      const halfDepth = TILE_SIZE * 0.9 / 2;
-      const wallThickness = TILE_SIZE * 0.05;
-      const halfWallThickness = wallThickness / 2;
-      const halfWidth = TILE_SIZE * 0.45;
-      const halfHeight = TILE_SIZE * 0.9 / 2;
-
-      const leftBox = new THREE.Box3();
-      const rightBox = new THREE.Box3();
-
-      if (dir === 0 || dir === 2) {
-        // Forward/back along Z, walls to left/right in X
-        const leftCenterX = pos.x - halfWidth;
-        const rightCenterX = pos.x + halfWidth;
-
-        leftBox.min.set(
-          leftCenterX - halfWallThickness,
-          pos.y - halfHeight,
-          pos.z - halfDepth
-        );
-        leftBox.max.set(
-          leftCenterX + halfWallThickness,
-          pos.y + halfHeight,
-          pos.z + halfDepth
-        );
-
-        rightBox.min.set(
-          rightCenterX - halfWallThickness,
-          pos.y - halfHeight,
-          pos.z - halfDepth
-        );
-        rightBox.max.set(
-          rightCenterX + halfWallThickness,
-          pos.y + halfHeight,
-          pos.z + halfDepth
-        );
-      } else {
-        // Forward/back along X, walls to top/bottom in Z
-        const topCenterZ = pos.z - halfWidth;
-        const bottomCenterZ = pos.z + halfWidth;
-
-        leftBox.min.set(
-          pos.x - halfDepth,
-          pos.y - halfHeight,
-          topCenterZ - halfWallThickness
-        );
-        leftBox.max.set(
-          pos.x + halfDepth,
-          pos.y + halfHeight,
-          topCenterZ + halfWallThickness
-        );
-
-        rightBox.min.set(
-          pos.x - halfDepth,
-          pos.y - halfHeight,
-          bottomCenterZ - halfWallThickness
-        );
-        rightBox.max.set(
-          pos.x + halfDepth,
-          pos.y + halfHeight,
-          bottomCenterZ + halfWallThickness
-        );
-      }
-
-      sideWallBoxes = [leftBox, rightBox];
-    }
-
     const belt = {
       type,
       x, y, z,
@@ -363,7 +297,9 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       mesh,
       arrowMesh,
       collisionBox,
-      sideWallBoxes,
+      // Dynamic side wall collision boxes built from wallMeshes each frame
+      sideWallBoxes: null,
+      wallMeshes,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed,
       // For processors like grinder/polisher, track which balls have already been processed.
@@ -538,29 +474,38 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         );
 
         // Processor side-wall collisions: prevent balls from passing through the solid sides.
-        if (
-          (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) &&
-          belt.sideWallBoxes
-        ) {
-          const center = tileCenter(belt.x, belt.y, belt.z);
-          for (const wallBox of belt.sideWallBoxes) {
-            if (ballBox.intersectsBox(wallBox)) {
-              if (belt.dir === 0 || belt.dir === 2) {
-                // Walls block movement in X
-                if (pos.x > center.x) {
-                  pos.x = wallBox.max.x + ball.size;
+        if (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) {
+          // Build/update wall collision boxes from the actual wall meshes so rotation is respected
+          if (belt.wallMeshes && belt.wallMeshes.length) {
+            if (!belt.sideWallBoxes || belt.sideWallBoxes.length !== belt.wallMeshes.length) {
+              belt.sideWallBoxes = belt.wallMeshes.map(() => new THREE.Box3());
+            }
+            for (let i = 0; i < belt.wallMeshes.length; i++) {
+              belt.sideWallBoxes[i].setFromObject(belt.wallMeshes[i]);
+            }
+          }
+
+          if (belt.sideWallBoxes) {
+            const center = tileCenter(belt.x, belt.y, belt.z);
+            for (const wallBox of belt.sideWallBoxes) {
+              if (ballBox.intersectsBox(wallBox)) {
+                if (belt.dir === 0 || belt.dir === 2) {
+                  // Walls block movement in X
+                  if (pos.x > center.x) {
+                    pos.x = wallBox.max.x + ball.size;
+                  } else {
+                    pos.x = wallBox.min.x - ball.size;
+                  }
+                  ball.velocity.x = 0;
                 } else {
-                  pos.x = wallBox.min.x - ball.size;
+                  // Walls block movement in Z
+                  if (pos.z > center.z) {
+                    pos.z = wallBox.max.z + ball.size;
+                  } else {
+                    pos.z = wallBox.min.z - ball.size;
+                  }
+                  ball.velocity.z = 0;
                 }
-                ball.velocity.x = 0;
-              } else {
-                // Walls block movement in Z
-                if (pos.z > center.z) {
-                  pos.z = wallBox.max.z + ball.size;
-                } else {
-                  pos.z = wallBox.min.z - ball.size;
-                }
-                ball.velocity.z = 0;
               }
             }
           }

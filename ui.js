@@ -186,9 +186,10 @@ export function setupInventoryUI({
 
   function toggleGhostDirection() {
     if (!buildMode) return;
-    // Allow reversing direction for conveyors, ramps, grinders, and polishers
+    // Allow reversing direction for conveyors, spawners, ramps, grinders, and polishers
     if (
       buildMode.type !== ITEM_TYPES.CONVEYOR &&
+      buildMode.type !== ITEM_TYPES.SPAWNER &&
       buildMode.type !== ITEM_TYPES.RAMP &&
       buildMode.type !== ITEM_TYPES.GRINDER &&
       buildMode.type !== ITEM_TYPES.POLISHER

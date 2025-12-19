@@ -211,12 +211,13 @@ window.addEventListener('keydown', (e) => {
         currentHoveredBuilding &&
         (
           currentHoveredBuilding.type === world.BUILDING_TYPES.CONVEYOR ||
+          currentHoveredBuilding.type === world.BUILDING_TYPES.SPAWNER ||
           currentHoveredBuilding.type === world.BUILDING_TYPES.RAMP ||
           currentHoveredBuilding.type === world.BUILDING_TYPES.GRINDER ||
           currentHoveredBuilding.type === world.BUILDING_TYPES.POLISHER
         )
       ) {
-        // Not in build mode: toggle placed building direction (conveyors, ramps, grinders, and polishers)
+        // Not in build mode: toggle placed building direction (conveyors, spawners, ramps, grinders, and polishers)
         const building = currentHoveredBuilding;
         building.reversed = !building.reversed;
         if (building.arrowMesh) {

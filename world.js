@@ -806,15 +806,16 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
           if (inside && onPlate && !belt.processedBallIds.has(ball.id)) {
             if (belt.type === BELT_TYPES.GRINDER) {
-              // Reduce size by 0.10 and increase value by +25%
-              ball.size = Math.max(0.05, ball.size - 0.10);
+              // Reduce size by 0.10 (can go below 0) and increase value by +25%
+              ball.size = ball.size - 0.10;
               ball.value *= 1.25;
-              // Update mesh scale to reflect new size
-              const scale = ball.size / 0.25;
+              // Update mesh scale to reflect new size (use absolute value for visual scale)
+              const visualSize = Math.max(0, Math.abs(ball.size));
+              const scale = visualSize / 0.25;
               ball.mesh.scale.set(scale, scale, scale);
             } else if (belt.type === BELT_TYPES.POLISHER) {
-              // Reduce health by 4 and increase value by +25%
-              ball.health = Math.max(0, ball.health - 4);
+              // Reduce health by 4 (can go below 0) and increase value by +25%
+              ball.health = ball.health - 4;
               ball.value *= 1.25;
             }
             belt.processedBallIds.add(ball.id);
@@ -837,6 +838,13 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
       // Destroy balls that have been away from conveyors for too long
       if (ball.offConveyorTime >= maxOffConveyorTime) {
+        ball.alive = false;
+        scene.remove(ball.mesh);
+        continue;
+      }
+
+      // Destroy balls whose size or health has reached zero or below
+      if (ball.size <= 0 || ball.health <= 0) {
         ball.alive = false;
         scene.remove(ball.mesh);
         continue;

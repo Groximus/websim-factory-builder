@@ -5,20 +5,16 @@ import { createWorld } from './world.js';
 import { setupInventoryUI } from './ui.js';
 
 window.addEventListener('unhandledrejection', (event) => {
-  // Avoid crashes from async errors (e.g. when exiting pointer lock mid-action)
+  // Avoid crashes / noisy logs from benign async errors (e.g. exiting pointer lock mid-action)
   const reason = event.reason;
-  let msg = '';
-  
-  if (typeof reason === 'string') {
-    msg = reason;
-  } else if (reason && reason.message) {
-    msg = reason.message;
-  } else if (reason && reason.toString) {
-    msg = reason.toString();
-  }
 
-  // Ignore benign rejections caused by exiting pointer lock mid-request
-  if (msg.includes('user has exited the lock')) {
+  // Ignore completely if this is the pointer lock exit noise
+  if (
+    !reason ||
+    (typeof reason === 'string' && reason.toLowerCase().includes('user has exited the lock')) ||
+    (reason && typeof reason.message === 'string' && reason.message.toLowerCase().includes('user has exited the lock')) ||
+    (reason && reason.toString && String(reason).toLowerCase().includes('user has exited the lock'))
+  ) {
     event.preventDefault();
     return;
   }

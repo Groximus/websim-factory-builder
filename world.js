@@ -187,7 +187,7 @@ export function createWorld(scene) {
   function placeBelt(data) {
     const { x, y, z, type, dir, reversed = false } = data;
     if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return null;
-    if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return null;
+
 
     const existing = grid[x][y][z];
     if (existing) return null;
@@ -641,7 +641,7 @@ export function createWorld(scene) {
   function canPlace(type, x, y, z) {
     if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return false;
     if (grid[x][y][z]) return false;
-    if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return false;
+    return true;
     return true;
   }
 

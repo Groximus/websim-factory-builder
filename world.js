@@ -567,6 +567,20 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       offConveyorTime: 0
     };
 
+    // Give spawned balls an initial push in the spawner's direction,
+    // respecting the same reversed flag behavior as conveyors.
+    const dirVec = new THREE.Vector3();
+    switch (belt.dir) {
+      case 0: dirVec.set(0, 0, 1); break;   // +Z
+      case 1: dirVec.set(1, 0, 0); break;   // +X
+      case 2: dirVec.set(0, 0, -1); break;  // -Z
+      case 3: dirVec.set(-1, 0, 0); break;  // -X
+    }
+    dirVec.normalize();
+    const dirSign = belt.reversed ? -1 : 1;
+    const moveSpeed = 2.2;
+    ball.velocity.set(dirVec.x * moveSpeed * dirSign, 0, dirVec.z * moveSpeed * dirSign);
+
     // Initialize visual shininess based on starting health
     updateBallMaterial(ball);
 

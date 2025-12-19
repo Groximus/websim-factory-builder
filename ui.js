@@ -50,8 +50,8 @@ export function setupInventoryUI({
     { type: ITEM_TYPES.SPAWNER, count: 1 },
     { type: ITEM_TYPES.SMELTER, count: 2 },
     { type: ITEM_TYPES.RAMP, count: 2 },
-    { type: ITEM_TYPES.GRINDER, count: 1 },
-    { type: ITEM_TYPES.POLISHER, count: 1 }
+    { type: ITEM_TYPES.GRINDER, count: 2 },
+    { type: ITEM_TYPES.POLISHER, count: 2 }
   ];
 
   // Current "building placement" mode (for placing any building type from inventory).

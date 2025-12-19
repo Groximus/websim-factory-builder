@@ -333,6 +333,9 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
     scene.add(mesh);
 
+    // Reuse the belt's world position for all collision box calculations
+    const pos = mesh.position.clone();
+
     // Create collision box matching the plate size (0.9 x 0.9)
     const collisionBox = new THREE.Box3();
     const halfSize = TILE_SIZE * 0.9 / 2;
@@ -341,7 +344,6 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     if (isDropBuff) {
       // Vertical column for detection; balls are not moved by this, only detected
       const columnHalfHeight = TILE_SIZE * 0.7;
-      const pos = mesh.position;
       collisionBox.min.set(pos.x - halfSize, pos.y - columnHalfHeight, pos.z - halfSize);
       collisionBox.max.set(pos.x + halfSize, pos.y + columnHalfHeight, pos.z + halfSize);
     } else if (isRamp) {

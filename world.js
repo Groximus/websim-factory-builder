@@ -125,17 +125,23 @@ export function createWorld(scene) {
     }
   }
 
-  // Geometry / materials for belts
-  const beltGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
-  const beltMat = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.2, roughness: 0.5 });
-  const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
-  const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
-  const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3, roughness: 0.6 });
-  const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
-  const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
-  
-  // Ramp geometry - angled box
-  const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
+// Geometry / materials for belts
+const beltGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
+const beltMat = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.2, roughness: 0.5 });
+const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
+const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
+const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3, roughness: 0.6 });
+const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
+const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
+
+// Taller block geometry for grinder / polisher (visual only, collision stays like a belt)
+const processorGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, TILE_SIZE * 0.7, TILE_SIZE * 0.9);
+
+// Thin side walls for grinder / polisher visual “tunnel”
+const processorWallGeo = new THREE.BoxGeometry(TILE_SIZE * 0.05, TILE_SIZE * 0.7, TILE_SIZE * 0.9);
+
+// Ramp geometry - angled box
+const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
   // Pointed arrow to show belt/spawner direction
   const arrowBaseGeo = new THREE.BoxGeometry(TILE_SIZE * 0.18, 0.03, TILE_SIZE * 0.4);
@@ -207,7 +213,8 @@ export function createWorld(scene) {
     }
 
     const isRamp = type === BELT_TYPES.RAMP;
-    const geo = isRamp ? rampGeo : beltGeo;
+    const isProcessor = type === BELT_TYPES.GRINDER || type === BELT_TYPES.POLISHER;
+    const geo = isRamp ? rampGeo : (isProcessor ? processorGeo : beltGeo);
     const mesh = new THREE.Mesh(geo, beltMaterialForType(type));
     const pos = tileCenter(x, y, z);
     mesh.position.copy(pos);
@@ -222,6 +229,26 @@ export function createWorld(scene) {
     
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+
+    // Visual side walls for grinder / polisher so balls look like they pass through a tunnel.
+    // These are visual only; collision stays the same flat belt box.
+    if (isProcessor) {
+      const wallMat = type === BELT_TYPES.GRINDER ? grinderMat : polisherMat;
+
+      const wallLeft = new THREE.Mesh(processorWallGeo, wallMat);
+      const wallRight = new THREE.Mesh(processorWallGeo, wallMat);
+
+      // Position walls to the left/right of the local forward (+Z) direction
+      const halfWidth = TILE_SIZE * 0.45;
+      wallLeft.position.set(-halfWidth, 0, 0);
+      wallRight.position.set(halfWidth, 0, 0);
+
+      wallLeft.castShadow = wallRight.castShadow = true;
+      wallLeft.receiveShadow = wallRight.receiveShadow = true;
+
+      mesh.add(wallLeft);
+      mesh.add(wallRight);
+    }
 
     let arrowMesh = null;
     if (
@@ -512,14 +539,24 @@ export function createWorld(scene) {
 
         // Center ball on the axis perpendicular to movement
         const centerLerp = 10 * dt;
+        const isProcessor = belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER;
         switch (belt.dir) {
           case 0: // +Z
           case 2: // -Z
-            pos.x = THREE.MathUtils.lerp(pos.x, center.x, centerLerp);
+            if (isProcessor) {
+              // Hard clamp to center so balls can only go straight through the tunnel
+              pos.x = center.x;
+            } else {
+              pos.x = THREE.MathUtils.lerp(pos.x, center.x, centerLerp);
+            }
             break;
           case 1: // +X
           case 3: // -X
-            pos.z = THREE.MathUtils.lerp(pos.z, center.z, centerLerp);
+            if (isProcessor) {
+              pos.z = center.z;
+            } else {
+              pos.z = THREE.MathUtils.lerp(pos.z, center.z, centerLerp);
+            }
             break;
         }
 

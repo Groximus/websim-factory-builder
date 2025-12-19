@@ -135,11 +135,11 @@ const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 
 const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
 
  // Taller block geometry for grinder / polisher (visual only, collision stays like a belt)
- // Height is now as tall as their depth (0.9 * TILE_SIZE)
-const processorGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, TILE_SIZE * 0.9, TILE_SIZE * 0.9);
+ // Height is now taller than their depth to create a higher tunnel.
+const processorGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, TILE_SIZE * 1.2, TILE_SIZE * 0.9);
 
-// Thin side walls for grinder / polisher visual “tunnel”
-const processorWallGeo = new THREE.BoxGeometry(TILE_SIZE * 0.05, TILE_SIZE * 0.7, TILE_SIZE * 0.9);
+// Thin side walls for grinder / polisher visual “tunnel”, scaled to the same height.
+const processorWallGeo = new THREE.BoxGeometry(TILE_SIZE * 0.05, TILE_SIZE * 1.1, TILE_SIZE * 0.9);
 
 // Ramp geometry - angled box
 const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
@@ -231,8 +231,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
 
-    // Visual side walls for grinder / polisher so balls look like they pass through a tunnel.
-    // These are visual only; collision is handled via sideWallBoxes on the belt.
+    // Visual side walls and roof for grinder / polisher so balls pass through a closed tunnel.
+    // These are visual only; collision is handled via sideWallBoxes and roofBox on the belt.
     if (isProcessor) {
       const wallMat = type === BELT_TYPES.GRINDER ? grinderMat : polisherMat;
 
@@ -249,6 +249,15 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
 
       mesh.add(wallLeft);
       mesh.add(wallRight);
+
+      // Visual roof spanning between the side walls
+      const roofThickness = TILE_SIZE * 0.06;
+      const roofGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, roofThickness, TILE_SIZE * 0.9);
+      const roof = new THREE.Mesh(roofGeo, wallMat);
+      roof.position.set(0, processorGeo.parameters.height / 2 - roofThickness / 2, 0);
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      mesh.add(roof);
     }
 
     let arrowMesh = null;
@@ -279,7 +288,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       collisionBox.max.set(pos.x + halfSize, pos.y + rampHalfHeight, pos.z + halfSize);
     } else if (isProcessor) {
       // For grinders/polishers, extend collision vertically to match their taller body
-      const processorHalfHeight = TILE_SIZE * 0.9 / 2;
+      const processorHalfHeight = processorGeo.parameters.height / 2;
       collisionBox.min.set(pos.x - halfSize, pos.y - processorHalfHeight, pos.z - halfSize);
       collisionBox.max.set(pos.x + halfSize, pos.y + processorHalfHeight, pos.z + halfSize);
     } else {
@@ -287,14 +296,15 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       collisionBox.max.set(pos.x + halfSize, pos.y + boxHeight, pos.z + halfSize);
     }
 
-    // Side wall collision boxes for grinders/polishers: two walls on the sides, open on entry/exit.
+    // Side wall and roof collision boxes for grinders/polishers: walls on the sides and a roof, open on entry/exit.
     let sideWallBoxes = null;
+    let roofBox = null;
     if (isProcessor) {
       const halfDepth = TILE_SIZE * 0.9 / 2;
       const wallThickness = TILE_SIZE * 0.05;
       const halfWallThickness = wallThickness / 2;
       const halfWidth = TILE_SIZE * 0.45;
-      const halfHeight = TILE_SIZE * 0.9 / 2;
+      const halfHeight = processorGeo.parameters.height / 2;
 
       const leftBox = new THREE.Box3();
       const rightBox = new THREE.Box3();
@@ -354,6 +364,20 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       }
 
       sideWallBoxes = [leftBox, rightBox];
+
+      // Roof collision box: spans between side walls, slightly thick in Y, open at entry/exit.
+      const roofThickness = TILE_SIZE * 0.06;
+      roofBox = new THREE.Box3();
+      roofBox.min.set(
+        pos.x - halfWidth,
+        pos.y + halfHeight - roofThickness,
+        pos.z - halfDepth
+      );
+      roofBox.max.set(
+        pos.x + halfWidth,
+        pos.y + halfHeight,
+        pos.z + halfDepth
+      );
     }
 
     const belt = {
@@ -364,6 +388,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       arrowMesh,
       collisionBox,
       sideWallBoxes,
+      roofBox,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed,
       // For processors like grinder/polisher, track which balls have already been processed.
@@ -537,51 +562,72 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
           new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
         );
 
-        // Processor side-wall collisions: prevent balls from passing through the solid tunnel sides.
+        // Processor side-wall and roof collisions: prevent balls from passing through the solid tunnel.
         if (
           (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) &&
-          belt.sideWallBoxes
+          (belt.sideWallBoxes || belt.roofBox)
         ) {
           const center = tileCenter(belt.x, belt.y, belt.z);
-          for (const wallBox of belt.sideWallBoxes) {
-            // Make the effective wall a bit thicker so collisions happen earlier
-            const expandedWallBox = wallBox.clone().expandByScalar(0.05);
-            if (!ballBox.intersectsBox(expandedWallBox)) continue;
 
-            const pushOut = ball.size * 1.2;
+          // Side walls
+          if (belt.sideWallBoxes) {
+            for (const wallBox of belt.sideWallBoxes) {
+              // Make the effective wall a bit thicker so collisions happen earlier
+              const expandedWallBox = wallBox.clone().expandByScalar(0.05);
+              if (!ballBox.intersectsBox(expandedWallBox)) continue;
 
-            // Resolve overlap by pushing the ball just outside the wall on the blocked axis,
-            // and strongly damp/bounce sideways velocity to make the wall feel "hard".
-            if (belt.dir === 0 || belt.dir === 2) {
-              // Movement is along Z; walls are on left/right in X
-              const leftSide = pos.x < center.x;
-              if (leftSide) {
-                // Ball is on the left side of the tunnel, keep it left of the wall
-                pos.x = expandedWallBox.min.x - pushOut;
+              const pushOut = ball.size * 1.2;
+
+              // Resolve overlap by pushing the ball just outside the wall on the blocked axis,
+              // and strongly damp/bounce sideways velocity to make the wall feel "hard".
+              if (belt.dir === 0 || belt.dir === 2) {
+                // Movement is along Z; walls are on left/right in X
+                const leftSide = pos.x < center.x;
+                if (leftSide) {
+                  // Ball is on the left side of the tunnel, keep it left of the wall
+                  pos.x = expandedWallBox.min.x - pushOut;
+                } else {
+                  // Ball is on the right side
+                  pos.x = expandedWallBox.max.x + pushOut;
+                }
+                // Hard collision: reverse and damp sideways velocity, reduce forward speed a bit
+                ball.velocity.x = -ball.velocity.x * 0.3;
+                ball.velocity.z *= 0.6;
               } else {
-                // Ball is on the right side
-                pos.x = expandedWallBox.max.x + pushOut;
+                // Movement is along X; walls are on top/bottom in Z
+                const topSide = pos.z < center.z;
+                if (topSide) {
+                  pos.z = expandedWallBox.min.z - pushOut;
+                } else {
+                  pos.z = expandedWallBox.max.z + pushOut;
+                }
+                ball.velocity.z = -ball.velocity.z * 0.3;
+                ball.velocity.x *= 0.6;
               }
-              // Hard collision: reverse and damp sideways velocity, reduce forward speed a bit
-              ball.velocity.x = -ball.velocity.x * 0.3;
-              ball.velocity.z *= 0.6;
-            } else {
-              // Movement is along X; walls are on top/bottom in Z
-              const topSide = pos.z < center.z;
-              if (topSide) {
-                pos.z = expandedWallBox.min.z - pushOut;
-              } else {
-                pos.z = expandedWallBox.max.z + pushOut;
-              }
-              ball.velocity.z = -ball.velocity.z * 0.3;
-              ball.velocity.x *= 0.6;
+
+              // Rebuild ballBox around the corrected position so later checks use the updated bounds
+              ballBox.setFromCenterAndSize(
+                pos,
+                new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
+              );
             }
+          }
 
-            // Rebuild ballBox around the corrected position so later checks use the updated bounds
-            ballBox.setFromCenterAndSize(
-              pos,
-              new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
-            );
+          // Roof
+          if (belt.roofBox) {
+            const expandedRoofBox = belt.roofBox.clone().expandByScalar(0.05);
+            if (ballBox.intersectsBox(expandedRoofBox)) {
+              const pushOut = ball.size * 1.2;
+              // Clamp ball just below the roof and bounce downward
+              pos.y = expandedRoofBox.min.y - pushOut;
+              if (ball.velocity.y > 0) {
+                ball.velocity.y = -ball.velocity.y * 0.3;
+              }
+              ballBox.setFromCenterAndSize(
+                pos,
+                new THREE.Vector3(ball.size * 2, ball.size * 2, ball.size * 2)
+              );
+            }
           }
         }
 

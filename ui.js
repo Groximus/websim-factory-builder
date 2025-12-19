@@ -445,24 +445,15 @@ export function setupInventoryUI({
         return;
       }
 
-      // For side faces, prefer the same height as the hit building if free; otherwise stack to the top free slot.
-      if (ay < ax || ay < az) {
-        nz = b.z;
-        const columnSide = world.grid[gx] && world.grid[gx][gy];
-        if (columnSide) {
-          if (!columnSide[nz]) {
-            // use same height
-          } else {
-            nz = 0;
-            for (let i = 0; i < world.MAX_Z; i++) {
-              if (!columnSide[i]) { nz = i; break; }
-              nz = i + 1;
-            }
-          }
+      // Stack to topmost free slot
+      const column = world.grid[gx] && world.grid[gx][gy];
+      z = 0;
+      if (column) {
+        for (let i = 0; i < world.MAX_Z; i++) {
+          if (!column[i]) { z = i; break; }
+          z = i + 1;
         }
       }
-
-      z = nz;
     }
 
     if (z < 0 || z >= world.MAX_Z) {

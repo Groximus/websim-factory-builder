@@ -256,9 +256,9 @@ export function setupInventoryUI({
         }
       }
 
-      // Special handling for ramps: when aiming at the lower part of the plate,
+      // Special handling for ramps: when aiming at the underside of the plate (face down),
       // place the ghost in front of the upward part (along ramp forward direction).
-      if (b.type === world.BELT_TYPES.RAMP && worldNormal.y > 0) {
+      if (b.type === world.BELT_TYPES.RAMP && worldNormal.y < 0) {
         const forward = new THREE.Vector3();
         switch (b.dir) {
           case 0: forward.set(0, 0, 1); break;   // +Z
@@ -429,9 +429,9 @@ export function setupInventoryUI({
         else gy = b.y - 1;
       }
 
-      // Special handling for ramps: when aiming at the lower part of the plate,
+      // Special handling for ramps: when aiming at the underside of the plate (face down),
       // place the ghost in front of the upward part (along ramp forward direction).
-      if (b.type === world.BELT_TYPES.RAMP && worldNormal.y > 0) {
+      if (b.type === world.BELT_TYPES.RAMP && worldNormal.y < 0) {
         const forward = new THREE.Vector3();
         switch (b.dir) {
           case 0: forward.set(0, 0, 1); break;   // +Z

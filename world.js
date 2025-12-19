@@ -269,6 +269,12 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       type === BELT_TYPES.POLISHER
     ) {
       arrowMesh = createArrowMesh();
+
+      // For grinders and polishers, place the direction arrow on top of the roof
+      if (isProcessor) {
+        arrowMesh.position.y = processorGeo.parameters.height / 2 + TILE_SIZE * 0.05;
+      }
+
       arrowMesh.rotation.y = reversed ? Math.PI : 0;
       mesh.add(arrowMesh);
     }

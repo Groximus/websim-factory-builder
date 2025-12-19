@@ -188,7 +188,6 @@ export function createWorld(scene) {
     const { x, y, z, type, dir, reversed = false } = data;
     if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return null;
     if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return null;
-    if (z > 0 && !grid[x][y][z - 1]) return null;
 
     const existing = grid[x][y][z];
     if (existing) return null;
@@ -633,7 +632,6 @@ export function createWorld(scene) {
     if (x < 0 || y < 0 || z < 0 || x >= GRID_W || y >= GRID_H || z >= MAX_Z) return false;
     if (grid[x][y][z]) return false;
     if (type === BELT_TYPES.SPAWNER && isEdgeCell(x, y)) return false;
-    if (z > 0 && !grid[x][y][z - 1]) return false;
     return true;
   }
 

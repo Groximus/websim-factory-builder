@@ -365,10 +365,11 @@ export function setupInventoryUI({
   function updateGhost(raycaster) {
     if (!buildMode || !buildMode.ghostMesh) return;
 
-    // First try to position ghost relative to a building face
+    // Try to place relative to a building face first (Minecraft-style)
     const hitBuilding = world.raycastBuilding(raycaster);
+    
     let gx, gy, z;
-    let foundPosition = false;
+    let foundPlacement = false;
 
     if (hitBuilding && hitBuilding.building && hitBuilding.hit && hitBuilding.hit.face) {
       const b = hitBuilding.building;
@@ -376,58 +377,39 @@ export function setupInventoryUI({
 
       // Get world-space normal of the hit face
       const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      
+      // Determine which axis the normal is aligned to
       const ax = Math.abs(worldNormal.x);
       const ay = Math.abs(worldNormal.y);
       const az = Math.abs(worldNormal.z);
 
-      let nx = b.x;
-      let ny = b.y;
-      let nz = b.z;
+      // Place on the adjacent grid cell based on face normal
+      gx = b.x;
+      gy = b.y;
+      z = b.z;
 
       if (ay >= ax && ay >= az) {
-        // Top or bottom face -> place above or below
+        // Top or bottom face
         if (worldNormal.y > 0) {
-          nz = b.z + 1; // above
+          z = b.z + 1; // above
         } else {
-          nz = b.z - 1; // below
+          z = b.z - 1; // below
         }
       } else if (ax >= ay && ax >= az) {
         // Side in X direction
-        if (worldNormal.x > 0) nx = b.x + 1;
-        else nx = b.x - 1;
+        if (worldNormal.x > 0) gx = b.x + 1;
+        else gx = b.x - 1;
       } else {
         // Side in Z direction
-        if (worldNormal.z > 0) ny = b.y + 1;
-        else ny = b.y - 1;
+        if (worldNormal.z > 0) gy = b.y + 1;
+        else gy = b.y - 1;
       }
 
-      gx = nx;
-      gy = ny;
-
-      // For horizontal faces, try to match the hit building's height, but if occupied, stack to the first free slot.
-      if (ay < ax || ay < az) {
-        nz = b.z;
-        const column = world.grid[gx] && world.grid[gx][gy];
-        if (column) {
-          if (!column[nz]) {
-            // use same height if empty
-          } else {
-            // find topmost free slot
-            nz = 0;
-            for (let i = 0; i < world.MAX_Z; i++) {
-              if (!column[i]) { nz = i; break; }
-              nz = i + 1;
-            }
-          }
-        }
-      }
-
-      z = nz;
-      foundPosition = true;
+      foundPlacement = true;
     }
 
-    // Fallback: position based on ground plane
-    if (!foundPosition) {
+    // Fallback: ray to ground plane if no building hit
+    if (!foundPlacement) {
       const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
       const hitPoint = new THREE.Vector3();
       if (!raycaster.ray.intersectPlane(plane, hitPoint)) {
@@ -438,22 +420,14 @@ export function setupInventoryUI({
 
       gx = Math.floor(hitPoint.x / world.TILE_SIZE + world.GRID_W / 2);
       gy = Math.floor(hitPoint.z / world.TILE_SIZE + world.GRID_H / 2);
+      z = 0; // Place at ground level
+    }
 
-      if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) {
-        buildMode.ghostMesh.visible = false;
-        if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
-        return;
-      }
-
-      // Stack to topmost free slot
-      const column = world.grid[gx] && world.grid[gx][gy];
-      z = 0;
-      if (column) {
-        for (let i = 0; i < world.MAX_Z; i++) {
-          if (!column[i]) { z = i; break; }
-          z = i + 1;
-        }
-      }
+    // Check bounds
+    if (gx < 0 || gy < 0 || gx >= world.GRID_W || gy >= world.GRID_H) {
+      buildMode.ghostMesh.visible = false;
+      if (buildMode.arrowMesh) buildMode.arrowMesh.visible = false;
+      return;
     }
 
     if (z < 0 || z >= world.MAX_Z) {
@@ -489,7 +463,6 @@ export function setupInventoryUI({
     if (buildMode.arrowMesh) {
       buildMode.arrowMesh.visible = true;
       buildMode.arrowMesh.rotation.y = buildMode.reversed ? Math.PI : 0;
-      // Arrow is now a child of ghost mesh, so it inherits position/rotation
     }
   }
 

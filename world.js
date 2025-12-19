@@ -567,20 +567,6 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       offConveyorTime: 0
     };
 
-    // Give spawned balls an initial push in the spawner's direction,
-    // respecting the same reversed flag behavior as conveyors.
-    const dirVec = new THREE.Vector3();
-    switch (belt.dir) {
-      case 0: dirVec.set(0, 0, 1); break;   // +Z
-      case 1: dirVec.set(1, 0, 0); break;   // +X
-      case 2: dirVec.set(0, 0, -1); break;  // -Z
-      case 3: dirVec.set(-1, 0, 0); break;  // -X
-    }
-    dirVec.normalize();
-    const dirSign = belt.reversed ? -1 : 1;
-    const moveSpeed = 2.2;
-    ball.velocity.set(dirVec.x * moveSpeed * dirSign, 0, dirVec.z * moveSpeed * dirSign);
-
     // Initialize visual shininess based on starting health
     updateBallMaterial(ball);
 
@@ -669,7 +655,7 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       let onRamp = null;
 
       for (const belt of objects.belts) {
-        if (belt.type === BELT_TYPES.SPAWNER || belt.type === BELT_TYPES.SMELTER) continue;
+        if (belt.type === BELT_TYPES.SMELTER) continue;
 
         // Check if ball overlaps with belt collision box or processor side walls
         const ballBox = new THREE.Box3().setFromCenterAndSize(
@@ -822,7 +808,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
           belt.type === BELT_TYPES.CONVEYOR ||
           belt.type === BELT_TYPES.RAMP ||
           belt.type === BELT_TYPES.GRINDER ||
-          belt.type === BELT_TYPES.POLISHER
+          belt.type === BELT_TYPES.POLISHER ||
+          belt.type === BELT_TYPES.SPAWNER
         ) {
           ball.offConveyorTime = 0;
         } else {
@@ -867,7 +854,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
             (belt.type === BELT_TYPES.CONVEYOR ||
              belt.type === BELT_TYPES.RAMP ||
              belt.type === BELT_TYPES.GRINDER ||
-             belt.type === BELT_TYPES.POLISHER) &&
+             belt.type === BELT_TYPES.POLISHER ||
+             belt.type === BELT_TYPES.SPAWNER) &&
             belt.reversed
           ) ? -1 : 1;
 

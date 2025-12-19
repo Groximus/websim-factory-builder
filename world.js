@@ -302,89 +302,10 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
       collisionBox.max.set(pos.x + halfSize, pos.y + boxHeight, pos.z + halfSize);
     }
 
-    // Side wall and roof collision boxes for grinders/polishers: walls on the sides and a roof, open on entry/exit.
+    // Side wall and roof collision boxes for grinders/polishers:
+    // created initially as null and computed based on direction.
     let sideWallBoxes = null;
     let roofBox = null;
-    if (isProcessor) {
-      const halfDepth = TILE_SIZE * 0.9 / 2;
-      const wallThickness = TILE_SIZE * 0.05;
-      const halfWallThickness = wallThickness / 2;
-      const halfWidth = TILE_SIZE * 0.45;
-      const halfHeight = processorGeo.parameters.height / 2;
-
-      const leftBox = new THREE.Box3();
-      const rightBox = new THREE.Box3();
-
-      if (dir === 0 || dir === 2) {
-        // Forward/back along Z, walls to left/right in X
-        const leftCenterX = pos.x - halfWidth;
-        const rightCenterX = pos.x + halfWidth;
-
-        leftBox.min.set(
-          leftCenterX - halfWallThickness,
-          pos.y - halfHeight,
-          pos.z - halfDepth
-        );
-        leftBox.max.set(
-          leftCenterX + halfWallThickness,
-          pos.y + halfHeight,
-          pos.z + halfDepth
-        );
-
-        rightBox.min.set(
-          rightCenterX - halfWallThickness,
-          pos.y - halfHeight,
-          pos.z - halfDepth
-        );
-        rightBox.max.set(
-          rightCenterX + halfWallThickness,
-          pos.y + halfHeight,
-          pos.z + halfDepth
-        );
-      } else {
-        // Forward/back along X, walls to top/bottom in Z
-        const topCenterZ = pos.z - halfWidth;
-        const bottomCenterZ = pos.z + halfWidth;
-
-        leftBox.min.set(
-          pos.x - halfDepth,
-          pos.y - halfHeight,
-          topCenterZ - halfWallThickness
-        );
-        leftBox.max.set(
-          pos.x + halfDepth,
-          pos.y + halfHeight,
-          topCenterZ + halfWallThickness
-        );
-
-        rightBox.min.set(
-          pos.x - halfDepth,
-          pos.y - halfHeight,
-          bottomCenterZ - halfWallThickness
-        );
-        rightBox.max.set(
-          pos.x + halfDepth,
-          pos.y + halfHeight,
-          bottomCenterZ + halfWallThickness
-        );
-      }
-
-      sideWallBoxes = [leftBox, rightBox];
-
-      // Roof collision box: spans between side walls, slightly thick in Y, open at entry/exit.
-      const roofThickness = TILE_SIZE * 0.06;
-      roofBox = new THREE.Box3();
-      roofBox.min.set(
-        pos.x - halfWidth,
-        pos.y + halfHeight - roofThickness,
-        pos.z - halfDepth
-      );
-      roofBox.max.set(
-        pos.x + halfWidth,
-        pos.y + halfHeight,
-        pos.z + halfDepth
-      );
-    }
 
     const belt = {
       type,
@@ -403,7 +324,104 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     };
     grid[x][y][z] = belt;
     objects.belts.push(belt);
+
+    // Ensure processor (grinder/polisher) collision walls/roof are aligned
+    // with the current direction on initial placement.
+    if (isProcessor) {
+      updateProcessorCollision(belt);
+    }
+
     return belt;
+  }
+
+  /**
+   * Recompute side wall and roof collision boxes for a grinder/polisher belt
+   * so they match its current position and direction.
+   */
+  function updateProcessorCollision(belt) {
+    if (belt.type !== BELT_TYPES.GRINDER && belt.type !== BELT_TYPES.POLISHER) return;
+
+    const pos = tileCenter(belt.x, belt.y, belt.z);
+    const halfDepth = TILE_SIZE * 0.9 / 2;
+    const wallThickness = TILE_SIZE * 0.05;
+    const halfWallThickness = wallThickness / 2;
+    const halfWidth = TILE_SIZE * 0.45;
+    const halfHeight = processorGeo.parameters.height / 2;
+
+    const leftBox = new THREE.Box3();
+    const rightBox = new THREE.Box3();
+
+    if (belt.dir === 0 || belt.dir === 2) {
+      // Forward/back along Z, walls to left/right in X
+      const leftCenterX = pos.x - halfWidth;
+      const rightCenterX = pos.x + halfWidth;
+
+      leftBox.min.set(
+        leftCenterX - halfWallThickness,
+        pos.y - halfHeight,
+        pos.z - halfDepth
+      );
+      leftBox.max.set(
+        leftCenterX + halfWallThickness,
+        pos.y + halfHeight,
+        pos.z + halfDepth
+      );
+
+      rightBox.min.set(
+        rightCenterX - halfWallThickness,
+        pos.y - halfHeight,
+        pos.z - halfDepth
+      );
+      rightBox.max.set(
+        rightCenterX + halfWallThickness,
+        pos.y + halfHeight,
+        pos.z + halfDepth
+      );
+    } else {
+      // Forward/back along X, walls to top/bottom in Z
+      const topCenterZ = pos.z - halfWidth;
+      const bottomCenterZ = pos.z + halfWidth;
+
+      leftBox.min.set(
+        pos.x - halfDepth,
+        pos.y - halfHeight,
+        topCenterZ - halfWallThickness
+      );
+      leftBox.max.set(
+        pos.x + halfDepth,
+        pos.y + halfHeight,
+        topCenterZ + halfWallThickness
+      );
+
+      rightBox.min.set(
+        pos.x - halfDepth,
+        pos.y - halfHeight,
+        bottomCenterZ - halfWallThickness
+      );
+      rightBox.max.set(
+        pos.x + halfDepth,
+        pos.y + halfHeight,
+        bottomCenterZ + halfWallThickness
+      );
+    }
+
+    belt.sideWallBoxes = [leftBox, rightBox];
+
+    // Roof collision box: spans between side walls, slightly thick in Y, open at entry/exit.
+    const roofThickness = TILE_SIZE * 0.06;
+    const roofBox = new THREE.Box3();
+    roofBox.min.set(
+      pos.x - halfWidth,
+      pos.y + halfHeight - roofThickness,
+      pos.z - halfDepth
+    );
+    roofBox.max.set(
+      pos.x + halfWidth,
+      pos.y + halfHeight,
+      pos.z + halfDepth
+    );
+
+    belt.roofBox = roofBox;
   }
 
   function worldToGrid(pos) {
@@ -1021,7 +1039,9 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
     raycastBuilding,
     worldToGrid,
     tileCenter,
-    getTopBeltAt
+    getTopBeltAt,
+    // Expose so rotations after placement can keep walls/roof collision aligned.
+    updateProcessorCollision
   };
 }
 

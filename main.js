@@ -193,6 +193,16 @@ window.addEventListener('keydown', (e) => {
         const building = currentHoveredBuilding;
         building.dir = (building.dir + 1) & 3;
         building.mesh.rotation.y = (building.dir * Math.PI) / 2;
+
+        // Keep grinder/polisher side-wall/roof collision aligned with the new direction
+        if (
+          building.type === world.BUILDING_TYPES.GRINDER ||
+          building.type === world.BUILDING_TYPES.POLISHER
+        ) {
+          if (world.updateProcessorCollision) {
+            world.updateProcessorCollision(building);
+          }
+        }
       } else {
         ui.rotateGhost();
       }

@@ -322,7 +322,7 @@ function animate() {
 
   // Building hover (any placeable building: conveyors, smelters, spawners, etc.)
   const buildingHit = world.raycastBuilding(raycaster);
-  const isInBuildMode = buildGhostLabel.style.display !== 'none';
+  const isInBuildMode = window.getComputedStyle(buildGhostLabel).display !== 'none';
   if (buildingHit) {
     currentHoveredBuilding = buildingHit.building;
 

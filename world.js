@@ -759,7 +759,8 @@ const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
         const targetY = center.y + TILE_SIZE * 0.7;
         pos.y = Math.max(pos.y, center.y);
         const verticalSign = belt.reversed ? -1 : 1;
-        ball.velocity.y = 3.5 * verticalSign;
+        // Slightly reduce ramp upward strength (~7% less)
+        ball.velocity.y = 3.5 * 0.93 * verticalSign;
         
         // Move along ramp direction (supports reversed ramps)
         const dirVec = new THREE.Vector3();

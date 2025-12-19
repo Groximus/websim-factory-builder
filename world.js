@@ -13,7 +13,9 @@ const BELT_TYPES = {
   CONVEYOR: 'conveyor',
   SPAWNER: 'spawner',
   SMELTER: 'smelter',
-  RAMP: 'ramp'
+  RAMP: 'ramp',
+  GRINDER: 'grinder',
+  POLISHER: 'polisher'
 };
 
 // Alias used everywhere to refer to placeable buildings
@@ -49,6 +51,8 @@ export function createWorld(scene) {
     balls: [],
     veins: [] // visual meshes for ore veins
   };
+
+  let nextBallId = 1;
 
   const state = {
     money: 0,
@@ -127,6 +131,8 @@ export function createWorld(scene) {
   const spawnerMat = new THREE.MeshStandardMaterial({ color: 0x2f8fdf, metalness: 0.5, roughness: 0.4 });
   const smelterMat = new THREE.MeshStandardMaterial({ color: 0xdf4a2f, metalness: 0.6, roughness: 0.4 });
   const rampMat = new THREE.MeshStandardMaterial({ color: 0x55aa77, metalness: 0.3, roughness: 0.6 });
+  const grinderMat = new THREE.MeshStandardMaterial({ color: 0xcc66ff, metalness: 0.5, roughness: 0.4 });
+  const polisherMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, metalness: 0.5, roughness: 0.4 });
   
   // Ramp geometry - angled box
   const rampGeo = new THREE.BoxGeometry(TILE_SIZE * 0.9, 0.08, TILE_SIZE * 0.9);
@@ -181,6 +187,8 @@ export function createWorld(scene) {
     if (type === BELT_TYPES.SPAWNER) return spawnerMat;
     if (type === BELT_TYPES.SMELTER) return smelterMat;
     if (type === BELT_TYPES.RAMP) return rampMat;
+    if (type === BELT_TYPES.GRINDER) return grinderMat;
+    if (type === BELT_TYPES.POLISHER) return polisherMat;
     return beltMat;
   }
 
@@ -216,7 +224,13 @@ export function createWorld(scene) {
     mesh.receiveShadow = true;
 
     let arrowMesh = null;
-    if (type === BELT_TYPES.CONVEYOR || type === BELT_TYPES.SPAWNER || type === BELT_TYPES.RAMP) {
+    if (
+      type === BELT_TYPES.CONVEYOR ||
+      type === BELT_TYPES.SPAWNER ||
+      type === BELT_TYPES.RAMP ||
+      type === BELT_TYPES.GRINDER ||
+      type === BELT_TYPES.POLISHER
+    ) {
       arrowMesh = createArrowMesh();
       arrowMesh.rotation.y = reversed ? Math.PI : 0;
       mesh.add(arrowMesh);
@@ -249,6 +263,8 @@ export function createWorld(scene) {
       collisionBox,
       // For conveyors, when true, movement (and arrow) are flipped 180° without rotating the mesh itself.
       reversed,
+      // For processors like grinder/polisher, track which balls have already been processed.
+      processedBallIds: (type === BELT_TYPES.GRINDER || type === BELT_TYPES.POLISHER) ? new Set() : null,
       spawnTimer: Math.random() * 1.5 + 0.5
     };
     grid[x][y][z] = belt;
@@ -366,6 +382,7 @@ export function createWorld(scene) {
     }
 
     const ball = {
+      id: nextBallId++,
       mesh,
       size,
       value: baseValue * valueMultiplier,
@@ -481,8 +498,13 @@ export function createWorld(scene) {
         pos.y = THREE.MathUtils.lerp(pos.y, targetY, 10 * dt);
         ball.velocity.y = 0;
 
-        // Reset off-conveyor timer if we are on a conveyor or ramp
-        if (belt.type === BELT_TYPES.CONVEYOR || belt.type === BELT_TYPES.RAMP) {
+        // Reset off-conveyor timer if we are on a conveyor, ramp, grinder, or polisher
+        if (
+          belt.type === BELT_TYPES.CONVEYOR ||
+          belt.type === BELT_TYPES.RAMP ||
+          belt.type === BELT_TYPES.GRINDER ||
+          belt.type === BELT_TYPES.POLISHER
+        ) {
           ball.offConveyorTime = 0;
         } else {
           ball.offConveyorTime += dt;
@@ -510,9 +532,15 @@ export function createWorld(scene) {
         }
         dirVec.normalize();
 
-        // For conveyors, allow flipping the movement direction 180° without rotating the mesh
+        // For conveyors, ramps, grinders and polishers, allow flipping the movement direction 180° without rotating the mesh
         const dirSign =
-          (belt.type === BELT_TYPES.CONVEYOR && belt.reversed) ? -1 : 1;
+          (
+            (belt.type === BELT_TYPES.CONVEYOR ||
+             belt.type === BELT_TYPES.RAMP ||
+             belt.type === BELT_TYPES.GRINDER ||
+             belt.type === BELT_TYPES.POLISHER) &&
+            belt.reversed
+          ) ? -1 : 1;
 
         const moveSpeed = 2.2;
         ball.velocity.x = dirVec.x * moveSpeed * dirSign;
@@ -527,6 +555,34 @@ export function createWorld(scene) {
             scene.remove(ball.mesh);
             state.money += ball.value;
             state.xp += ball.value;
+          }
+        } else if (
+          (belt.type === BELT_TYPES.GRINDER || belt.type === BELT_TYPES.POLISHER) &&
+          belt.processedBallIds
+        ) {
+          const dx = pos.x - center.x;
+          const dz = pos.z - center.z;
+          const inside = Math.abs(dx) < TILE_SIZE * 0.35 && Math.abs(dz) < TILE_SIZE * 0.35;
+
+          if (inside && !belt.processedBallIds.has(ball.id)) {
+            if (belt.type === BELT_TYPES.GRINDER) {
+              // Reduce size by 0.10 and increase value by +25%
+              ball.size = Math.max(0.05, ball.size - 0.10);
+              ball.value *= 1.25;
+              // Update mesh scale to reflect new size
+              const scale = ball.size / 0.25;
+              ball.mesh.scale.set(scale, scale, scale);
+            } else if (belt.type === BELT_TYPES.POLISHER) {
+              // Reduce health by 4 and increase value by +25%
+              ball.health = Math.max(0, ball.health - 4);
+              ball.value *= 1.25;
+            }
+            belt.processedBallIds.add(ball.id);
+          }
+
+          if (!inside && belt.processedBallIds.has(ball.id)) {
+            // Allow re-processing if the ball leaves and comes back later
+            belt.processedBallIds.delete(ball.id);
           }
         }
       } else {

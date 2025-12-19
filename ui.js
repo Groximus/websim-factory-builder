@@ -7,21 +7,27 @@ const ITEM_TYPES = {
   CONVEYOR: 'conveyor',
   SPAWNER: 'spawner',
   SMELTER: 'smelter',
-  RAMP: 'ramp'
+  RAMP: 'ramp',
+  GRINDER: 'grinder',
+  POLISHER: 'polisher'
 };
 
 const typeLabels = {
   [ITEM_TYPES.CONVEYOR]: 'Conveyor',
   [ITEM_TYPES.SPAWNER]: 'Spawner',
   [ITEM_TYPES.SMELTER]: 'Smelter',
-  [ITEM_TYPES.RAMP]: 'Ramp'
+  [ITEM_TYPES.RAMP]: 'Ramp',
+  [ITEM_TYPES.GRINDER]: 'Grinder',
+  [ITEM_TYPES.POLISHER]: 'Polisher'
 };
 
 const typeColors = {
   [ITEM_TYPES.CONVEYOR]: '#bbbbbb',
   [ITEM_TYPES.SPAWNER]: '#5aa2ff',
   [ITEM_TYPES.SMELTER]: '#ff7a5a',
-  [ITEM_TYPES.RAMP]: '#66cc88'
+  [ITEM_TYPES.RAMP]: '#66cc88',
+  [ITEM_TYPES.GRINDER]: '#cc66ff',
+  [ITEM_TYPES.POLISHER]: '#ffaa33'
 };
 
 export function setupInventoryUI({
@@ -43,7 +49,9 @@ export function setupInventoryUI({
     { type: ITEM_TYPES.CONVEYOR, count: 6 },
     { type: ITEM_TYPES.SPAWNER, count: 1 },
     { type: ITEM_TYPES.SMELTER, count: 2 },
-    { type: ITEM_TYPES.RAMP, count: 2 }
+    { type: ITEM_TYPES.RAMP, count: 2 },
+    { type: ITEM_TYPES.GRINDER, count: 1 },
+    { type: ITEM_TYPES.POLISHER, count: 1 }
   ];
 
   // Current "building placement" mode (for placing any building type from inventory).
@@ -98,10 +106,14 @@ export function setupInventoryUI({
         </div>
         <div class="inventory-item-meta">
           <span>${item.count}x</span>
-          <span>${item.type === ITEM_TYPES.CONVEYOR ? 'Moves balls' :
-                    item.type === ITEM_TYPES.SPAWNER ? 'Spawns balls' :
-                    item.type === ITEM_TYPES.RAMP ? 'Lifts balls up' :
-                    'Converts to $'}</span>
+          <span>${
+            item.type === ITEM_TYPES.CONVEYOR ? 'Moves balls' :
+            item.type === ITEM_TYPES.SPAWNER ? 'Spawns balls' :
+            item.type === ITEM_TYPES.RAMP ? 'Lifts balls up' :
+            item.type === ITEM_TYPES.GRINDER ? 'Shrink +25% value' :
+            item.type === ITEM_TYPES.POLISHER ? '-4 HP +25% value' :
+            'Converts to $'
+          }</span>
         </div>
       `;
       el.addEventListener('click', () => {
@@ -300,6 +312,8 @@ export function setupInventoryUI({
     const type = buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
                  : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
                  : buildMode.type === ITEM_TYPES.RAMP ? world.BELT_TYPES.RAMP
+                 : buildMode.type === ITEM_TYPES.GRINDER ? world.BELT_TYPES.GRINDER
+                 : buildMode.type === ITEM_TYPES.POLISHER ? world.BELT_TYPES.POLISHER
                  : world.BELT_TYPES.SMELTER;
 
     if (!world.canPlace(type, gx, gy, z)) return;
@@ -473,6 +487,8 @@ export function setupInventoryUI({
     const beltType = buildMode.type === ITEM_TYPES.CONVEYOR ? world.BELT_TYPES.CONVEYOR
                       : buildMode.type === ITEM_TYPES.SPAWNER ? world.BELT_TYPES.SPAWNER
                       : buildMode.type === ITEM_TYPES.RAMP ? world.BELT_TYPES.RAMP
+                      : buildMode.type === ITEM_TYPES.GRINDER ? world.BELT_TYPES.GRINDER
+                      : buildMode.type === ITEM_TYPES.POLISHER ? world.BELT_TYPES.POLISHER
                       : world.BELT_TYPES.SMELTER;
 
     const can = world.canPlace(beltType, gx, gy, z);
@@ -486,7 +502,7 @@ export function setupInventoryUI({
     buildMode.ghostMesh.rotation.y = rotY;
     
     // Apply ramp-specific transformations
-    const isRamp = buildMode.type === 'ramp';
+    const isRamp = buildMode.type === ITEM_TYPES.RAMP;
     if (isRamp) {
       buildMode.ghostMesh.rotation.x = -Math.PI / 4;
       buildMode.ghostMesh.position.y += world.TILE_SIZE * 0.35;
